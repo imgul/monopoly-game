@@ -1,0 +1,864 @@
+{
+  "id": "vantage-city",
+  "version": 1,
+  "title": "Vantage City",
+  "currency": "$",
+  "startCash": 1500,
+  "salary": 200,
+  "maxPlayers": 6,
+  "groups": {
+    "OQ": {
+      "name": "Old Quarter",
+      "tag": "OQ",
+      "hex": "#B5603F",
+      "on": "light"
+    },
+    "CS": {
+      "name": "Canalside",
+      "tag": "CS",
+      "hex": "#5B9BC4",
+      "on": "dark"
+    },
+    "MW": {
+      "name": "Market Ward",
+      "tag": "MW",
+      "hex": "#C4587A",
+      "on": "light"
+    },
+    "FD": {
+      "name": "Foundry",
+      "tag": "FD",
+      "hex": "#C99537",
+      "on": "dark"
+    },
+    "LH": {
+      "name": "Lantern Hill",
+      "tag": "LH",
+      "hex": "#A33B3B",
+      "on": "light"
+    },
+    "MP": {
+      "name": "Meridian Park",
+      "tag": "MP",
+      "hex": "#D0A92C",
+      "on": "dark"
+    },
+    "HL": {
+      "name": "Highline",
+      "tag": "HL",
+      "hex": "#2F7B5F",
+      "on": "light"
+    },
+    "CW": {
+      "name": "Crown",
+      "tag": "CW",
+      "hex": "#3B4C8C",
+      "on": "light"
+    }
+  },
+  "spaces": [
+    {
+      "idx": 0,
+      "type": "corner",
+      "corner": "start",
+      "name": "START",
+      "sub": "Collect $200"
+    },
+    {
+      "idx": 1,
+      "type": "property",
+      "name": "Ferrow St",
+      "group": "OQ",
+      "price": 60,
+      "rent": [
+        2,
+        10,
+        30,
+        90,
+        160
+      ],
+      "hotelRent": 250,
+      "houseCost": 50,
+      "mortgage": 30
+    },
+    {
+      "idx": 2,
+      "type": "deck",
+      "deck": "civic",
+      "name": "CIVIC"
+    },
+    {
+      "idx": 3,
+      "type": "property",
+      "name": "Kiln Row",
+      "group": "OQ",
+      "price": 60,
+      "rent": [
+        4,
+        20,
+        60,
+        180,
+        320
+      ],
+      "hotelRent": 450,
+      "houseCost": 50,
+      "mortgage": 30
+    },
+    {
+      "idx": 4,
+      "type": "tax",
+      "name": "City Levy",
+      "amount": 200
+    },
+    {
+      "idx": 5,
+      "type": "transit",
+      "name": "Northgate Line",
+      "price": 200,
+      "rent": [
+        25,
+        50,
+        100,
+        200
+      ],
+      "mortgage": 100
+    },
+    {
+      "idx": 6,
+      "type": "property",
+      "name": "Brine Walk",
+      "group": "CS",
+      "price": 100,
+      "rent": [
+        6,
+        30,
+        90,
+        270,
+        400
+      ],
+      "hotelRent": 550,
+      "houseCost": 50,
+      "mortgage": 50
+    },
+    {
+      "idx": 7,
+      "type": "deck",
+      "deck": "fortune",
+      "name": "FORTUNE"
+    },
+    {
+      "idx": 8,
+      "type": "property",
+      "name": "Loom Ln",
+      "group": "CS",
+      "price": 100,
+      "rent": [
+        6,
+        30,
+        90,
+        270,
+        400
+      ],
+      "hotelRent": 550,
+      "houseCost": 50,
+      "mortgage": 50
+    },
+    {
+      "idx": 9,
+      "type": "property",
+      "name": "Quay Pl",
+      "group": "CS",
+      "price": 120,
+      "rent": [
+        8,
+        40,
+        100,
+        300,
+        450
+      ],
+      "hotelRent": 600,
+      "houseCost": 50,
+      "mortgage": 60
+    },
+    {
+      "idx": 10,
+      "type": "corner",
+      "corner": "holding",
+      "name": "HOLDING",
+      "sub": "Just passing"
+    },
+    {
+      "idx": 11,
+      "type": "property",
+      "name": "Spice Row",
+      "group": "MW",
+      "price": 140,
+      "rent": [
+        10,
+        50,
+        150,
+        450,
+        625
+      ],
+      "hotelRent": 750,
+      "houseCost": 100,
+      "mortgage": 70
+    },
+    {
+      "idx": 12,
+      "type": "utility",
+      "name": "Vantage Power",
+      "price": 150,
+      "multiplier": [
+        4,
+        10
+      ],
+      "mortgage": 75
+    },
+    {
+      "idx": 13,
+      "type": "property",
+      "name": "Copper St",
+      "group": "MW",
+      "price": 140,
+      "rent": [
+        10,
+        50,
+        150,
+        450,
+        625
+      ],
+      "hotelRent": 750,
+      "houseCost": 100,
+      "mortgage": 70
+    },
+    {
+      "idx": 14,
+      "type": "property",
+      "name": "Guild Ave",
+      "group": "MW",
+      "price": 160,
+      "rent": [
+        12,
+        60,
+        180,
+        500,
+        700
+      ],
+      "hotelRent": 900,
+      "houseCost": 100,
+      "mortgage": 80
+    },
+    {
+      "idx": 15,
+      "type": "transit",
+      "name": "Canal Line",
+      "price": 200,
+      "rent": [
+        25,
+        50,
+        100,
+        200
+      ],
+      "mortgage": 100
+    },
+    {
+      "idx": 16,
+      "type": "property",
+      "name": "Anvil St",
+      "group": "FD",
+      "price": 180,
+      "rent": [
+        14,
+        70,
+        200,
+        550,
+        750
+      ],
+      "hotelRent": 950,
+      "houseCost": 100,
+      "mortgage": 90
+    },
+    {
+      "idx": 17,
+      "type": "deck",
+      "deck": "civic",
+      "name": "CIVIC"
+    },
+    {
+      "idx": 18,
+      "type": "property",
+      "name": "Bellow Ave",
+      "group": "FD",
+      "price": 180,
+      "rent": [
+        14,
+        70,
+        200,
+        550,
+        750
+      ],
+      "hotelRent": 950,
+      "houseCost": 100,
+      "mortgage": 90
+    },
+    {
+      "idx": 19,
+      "type": "property",
+      "name": "Furnace Row",
+      "group": "FD",
+      "price": 200,
+      "rent": [
+        16,
+        80,
+        220,
+        600,
+        800
+      ],
+      "hotelRent": 1000,
+      "houseCost": 100,
+      "mortgage": 100
+    },
+    {
+      "idx": 20,
+      "type": "corner",
+      "corner": "park",
+      "name": "PARK",
+      "sub": "Rest"
+    },
+    {
+      "idx": 21,
+      "type": "property",
+      "name": "Cloister Ave",
+      "group": "LH",
+      "price": 220,
+      "rent": [
+        18,
+        90,
+        250,
+        700,
+        875
+      ],
+      "hotelRent": 1050,
+      "houseCost": 150,
+      "mortgage": 110
+    },
+    {
+      "idx": 22,
+      "type": "deck",
+      "deck": "fortune",
+      "name": "FORTUNE"
+    },
+    {
+      "idx": 23,
+      "type": "property",
+      "name": "Bellfound Ln",
+      "group": "LH",
+      "price": 220,
+      "rent": [
+        18,
+        90,
+        250,
+        700,
+        875
+      ],
+      "hotelRent": 1050,
+      "houseCost": 150,
+      "mortgage": 110
+    },
+    {
+      "idx": 24,
+      "type": "property",
+      "name": "Lantern Row",
+      "group": "LH",
+      "price": 240,
+      "rent": [
+        20,
+        100,
+        300,
+        750,
+        925
+      ],
+      "hotelRent": 1100,
+      "houseCost": 150,
+      "mortgage": 120
+    },
+    {
+      "idx": 25,
+      "type": "transit",
+      "name": "Foundry Line",
+      "price": 200,
+      "rent": [
+        25,
+        50,
+        100,
+        200
+      ],
+      "mortgage": 100
+    },
+    {
+      "idx": 26,
+      "type": "property",
+      "name": "Aviary Walk",
+      "group": "MP",
+      "price": 260,
+      "rent": [
+        22,
+        110,
+        330,
+        800,
+        975
+      ],
+      "hotelRent": 1150,
+      "houseCost": 150,
+      "mortgage": 130
+    },
+    {
+      "idx": 27,
+      "type": "property",
+      "name": "Orangery St",
+      "group": "MP",
+      "price": 260,
+      "rent": [
+        22,
+        110,
+        330,
+        800,
+        975
+      ],
+      "hotelRent": 1150,
+      "houseCost": 150,
+      "mortgage": 130
+    },
+    {
+      "idx": 28,
+      "type": "utility",
+      "name": "Vantage Water",
+      "price": 150,
+      "multiplier": [
+        4,
+        10
+      ],
+      "mortgage": 75
+    },
+    {
+      "idx": 29,
+      "type": "property",
+      "name": "Pavilion Way",
+      "group": "MP",
+      "price": 280,
+      "rent": [
+        24,
+        120,
+        360,
+        850,
+        1025
+      ],
+      "hotelRent": 1200,
+      "houseCost": 150,
+      "mortgage": 140
+    },
+    {
+      "idx": 30,
+      "type": "corner",
+      "corner": "summons",
+      "name": "SUMMONS",
+      "sub": "Go to Holding"
+    },
+    {
+      "idx": 31,
+      "type": "property",
+      "name": "Terrace Row",
+      "group": "HL",
+      "price": 300,
+      "rent": [
+        26,
+        130,
+        390,
+        900,
+        1100
+      ],
+      "hotelRent": 1275,
+      "houseCost": 200,
+      "mortgage": 150
+    },
+    {
+      "idx": 32,
+      "type": "property",
+      "name": "Atrium Ave",
+      "group": "HL",
+      "price": 300,
+      "rent": [
+        26,
+        130,
+        390,
+        900,
+        1100
+      ],
+      "hotelRent": 1275,
+      "houseCost": 200,
+      "mortgage": 150
+    },
+    {
+      "idx": 33,
+      "type": "deck",
+      "deck": "civic",
+      "name": "CIVIC"
+    },
+    {
+      "idx": 34,
+      "type": "property",
+      "name": "Observatory Rise",
+      "group": "HL",
+      "price": 320,
+      "rent": [
+        28,
+        150,
+        450,
+        1000,
+        1200
+      ],
+      "hotelRent": 1400,
+      "houseCost": 200,
+      "mortgage": 160
+    },
+    {
+      "idx": 35,
+      "type": "transit",
+      "name": "Summit Line",
+      "price": 200,
+      "rent": [
+        25,
+        50,
+        100,
+        200
+      ],
+      "mortgage": 100
+    },
+    {
+      "idx": 36,
+      "type": "deck",
+      "deck": "fortune",
+      "name": "FORTUNE"
+    },
+    {
+      "idx": 37,
+      "type": "property",
+      "name": "Summit Pl",
+      "group": "CW",
+      "price": 350,
+      "rent": [
+        35,
+        175,
+        500,
+        1100,
+        1300
+      ],
+      "hotelRent": 1500,
+      "houseCost": 200,
+      "mortgage": 175
+    },
+    {
+      "idx": 38,
+      "type": "tax",
+      "name": "Luxury Toll",
+      "amount": 100
+    },
+    {
+      "idx": 39,
+      "type": "property",
+      "name": "Aurora Tower",
+      "group": "CW",
+      "price": 400,
+      "rent": [
+        50,
+        200,
+        600,
+        1400,
+        1700
+      ],
+      "hotelRent": 2000,
+      "houseCost": 200,
+      "mortgage": 200
+    }
+  ],
+  "decks": {
+    "fortune": [
+      {
+        "id": "F1",
+        "text": "Back to the start. Advance to START and collect $200.",
+        "effect": {
+          "kind": "moveTo",
+          "tile": 0,
+          "collectSalary": true
+        }
+      },
+      {
+        "id": "F2",
+        "text": "A parcel on Lantern Row is yours by lottery. Advance to Lantern Row.",
+        "effect": {
+          "kind": "moveTo",
+          "tile": 24,
+          "collectSalary": true
+        }
+      },
+      {
+        "id": "F3",
+        "text": "The Market Ward is calling. Advance to Spice Row. If you pass START, collect $200.",
+        "effect": {
+          "kind": "moveTo",
+          "tile": 11,
+          "collectSalary": true
+        }
+      },
+      {
+        "id": "F4",
+        "text": "Power surge. Advance to the nearest utility. If unowned you may buy it; if owned, pay 10 times the dice.",
+        "effect": {
+          "kind": "moveToNearest",
+          "type": "utility",
+          "rentMultiplier": 10
+        }
+      },
+      {
+        "id": "F5",
+        "text": "The lines are running badly. Advance to the nearest transit line. If owned, pay double rent.",
+        "effect": {
+          "kind": "moveToNearest",
+          "type": "transit",
+          "rentMultiplier": 2
+        }
+      },
+      {
+        "id": "F6",
+        "text": "The lines are running badly. Advance to the nearest transit line. If owned, pay double rent.",
+        "effect": {
+          "kind": "moveToNearest",
+          "type": "transit",
+          "rentMultiplier": 2
+        }
+      },
+      {
+        "id": "F7",
+        "text": "Dividend day. The bank pays you $50.",
+        "effect": {
+          "kind": "cash",
+          "amount": 50
+        }
+      },
+      {
+        "id": "F8",
+        "text": "Get out of Holding free. Keep this card until you need it.",
+        "effect": {
+          "kind": "jailCard"
+        }
+      },
+      {
+        "id": "F9",
+        "text": "Detour. Go back three spaces.",
+        "effect": {
+          "kind": "move",
+          "delta": -3
+        }
+      },
+      {
+        "id": "F10",
+        "text": "Summons. Go directly to HOLDING. Do not pass START; do not collect $200.",
+        "effect": {
+          "kind": "jail"
+        }
+      },
+      {
+        "id": "F11",
+        "text": "Repairs. Pay $25 per house and $100 per hotel you own.",
+        "effect": {
+          "kind": "repairs",
+          "perHouse": 25,
+          "perHotel": 100
+        }
+      },
+      {
+        "id": "F12",
+        "text": "Jaywalking fine. Pay $15.",
+        "effect": {
+          "kind": "cash",
+          "amount": -15
+        }
+      },
+      {
+        "id": "F13",
+        "text": "The north end of the city. Advance to the Northgate Line.",
+        "effect": {
+          "kind": "moveTo",
+          "tile": 5,
+          "collectSalary": true
+        }
+      },
+      {
+        "id": "F14",
+        "text": "The penthouse is for sale. Advance to Aurora Tower.",
+        "effect": {
+          "kind": "moveTo",
+          "tile": 39,
+          "collectSalary": true
+        }
+      },
+      {
+        "id": "F15",
+        "text": "You are elected chair of the development board. Pay each other player $50.",
+        "effect": {
+          "kind": "eachPlayer",
+          "amount": -50
+        }
+      },
+      {
+        "id": "F16",
+        "text": "Your construction loan matures. Collect $150.",
+        "effect": {
+          "kind": "cash",
+          "amount": 150
+        }
+      }
+    ],
+    "civic": [
+      {
+        "id": "C1",
+        "text": "Back to the start. Advance to START and collect $200.",
+        "effect": {
+          "kind": "moveTo",
+          "tile": 0,
+          "collectSalary": true
+        }
+      },
+      {
+        "id": "C2",
+        "text": "Bank error in your favour. Collect $200.",
+        "effect": {
+          "kind": "cash",
+          "amount": 200
+        }
+      },
+      {
+        "id": "C3",
+        "text": "Clinic bill. Pay $50.",
+        "effect": {
+          "kind": "cash",
+          "amount": -50
+        }
+      },
+      {
+        "id": "C4",
+        "text": "Share sale. Collect $50.",
+        "effect": {
+          "kind": "cash",
+          "amount": 50
+        }
+      },
+      {
+        "id": "C5",
+        "text": "Get out of Holding free. Keep this card until you need it.",
+        "effect": {
+          "kind": "jailCard"
+        }
+      },
+      {
+        "id": "C6",
+        "text": "Summons. Go directly to HOLDING. Do not pass START; do not collect $200.",
+        "effect": {
+          "kind": "jail"
+        }
+      },
+      {
+        "id": "C7",
+        "text": "Holiday fund matures. Collect $100.",
+        "effect": {
+          "kind": "cash",
+          "amount": 100
+        }
+      },
+      {
+        "id": "C8",
+        "text": "Levy refund. Collect $20.",
+        "effect": {
+          "kind": "cash",
+          "amount": 20
+        }
+      },
+      {
+        "id": "C9",
+        "text": "It is your birthday. Collect $10 from every other player.",
+        "effect": {
+          "kind": "eachPlayer",
+          "amount": 10
+        }
+      },
+      {
+        "id": "C10",
+        "text": "Insurance payout. Collect $100.",
+        "effect": {
+          "kind": "cash",
+          "amount": 100
+        }
+      },
+      {
+        "id": "C11",
+        "text": "Hospital fees. Pay $100.",
+        "effect": {
+          "kind": "cash",
+          "amount": -100
+        }
+      },
+      {
+        "id": "C12",
+        "text": "School fees. Pay $50.",
+        "effect": {
+          "kind": "cash",
+          "amount": -50
+        }
+      },
+      {
+        "id": "C13",
+        "text": "Consultancy fee. Collect $25.",
+        "effect": {
+          "kind": "cash",
+          "amount": 25
+        }
+      },
+      {
+        "id": "C14",
+        "text": "Street repairs. Pay $40 per house and $115 per hotel you own.",
+        "effect": {
+          "kind": "repairs",
+          "perHouse": 40,
+          "perHotel": 115
+        }
+      },
+      {
+        "id": "C15",
+        "text": "Second prize, city fair. Collect $10.",
+        "effect": {
+          "kind": "cash",
+          "amount": 10
+        }
+      },
+      {
+        "id": "C16",
+        "text": "Inheritance. Collect $100.",
+        "effect": {
+          "kind": "cash",
+          "amount": 100
+        }
+      }
+    ]
+  },
+  "tokens": [
+    "kite",
+    "teapot",
+    "compass",
+    "paperclip",
+    "bell",
+    "lantern",
+    "anchor",
+    "rocket"
+  ]
+}
