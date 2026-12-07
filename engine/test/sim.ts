@@ -80,7 +80,7 @@ export function runSim(opts: SimOptions): SimResult {
 
   while (s.phase !== 'GAME_OVER' && actions < maxActions && s.turn < maxTurns) {
     const mover = s.phase === 'AUCTION'
-      ? s.auction?.active.find((id) => bots.some((b) => b.id === id))
+      ? s.auction?.toAct ?? null
       : s.currentId;
 
     if (!mover) {

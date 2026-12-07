@@ -2,7 +2,7 @@
   "name": "parcel",
   "private": true,
   "version": "0.1.0",
-  "description": "PARCEL — an uncluttered open-source property-trading game for the browser",
+  "description": "PARCEL - an uncluttered open-source property-trading game for the browser",
   "license": "MIT",
   "type": "module",
   "workspaces": [
@@ -20,11 +20,16 @@
     "test:watch": "vitest",
     "typecheck": "tsc -b --pretty",
     "board": "node scripts/validate-board.mjs board/vantage-city.json",
-    "sim": "node --experimental-strip-types scripts/sim.ts"
+    "sim": "node --experimental-strip-types scripts/sim.ts",
+    "dev": "npm run dev --workspace @parcel/client",
+    "build:client": "npm run build --workspace @parcel/client",
+    "preview": "npm run preview --workspace @parcel/client"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",
+    "jsdom": "^26.1.0",
     "typescript": "~5.9.3",
+    "vite": "^7.3.8",
     "vitest": "^3.2.7"
   }
 }

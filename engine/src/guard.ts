@@ -96,6 +96,7 @@ const GUARDS: Record<ActionType, Guard> = {
   BID: (s, _b, who) => {
     if (s.phase !== 'AUCTION' || !s.auction) return 'There is no auction.';
     if (!s.auction.active.includes(who)) return 'You have passed.';
+    if (s.auction.toAct !== null && s.auction.toAct !== who) return 'Wait for your turn to bid.';
     if (player(s, who).bankrupt) return 'You are out of the game.';
     return null;
   },
@@ -103,6 +104,7 @@ const GUARDS: Record<ActionType, Guard> = {
   PASS_AUCTION: (s, _b, who) => {
     if (s.phase !== 'AUCTION' || !s.auction) return 'There is no auction.';
     if (!s.auction.active.includes(who)) return 'You have already passed.';
+    if (s.auction.toAct !== null && s.auction.toAct !== who) return 'Wait for your turn to bid.';
     return null;
   },
 

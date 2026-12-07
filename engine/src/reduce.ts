@@ -197,6 +197,10 @@ function settle(ctx: Ctx): void {
   if (s.phase === 'AUCTION' && s.auction) {
     const auction = s.auction;
     const rivals = auction.active.filter((id) => id !== auction.highBy);
+    // A turn-based auction needs a seat on the clock; anything else means it cannot continue.
+    if (auction.toAct !== null && !auction.active.includes(auction.toAct)) {
+      auction.toAct = rivals[0] ?? auction.active[0] ?? null;
+    }
     // A rival who is a human could always raise, so the auction waits for their pass. A rival who is a
     // bot or disconnected cannot act, so an unaffordable bid settles the auction immediately.
     const canOutbid = rivals.filter((id) => {

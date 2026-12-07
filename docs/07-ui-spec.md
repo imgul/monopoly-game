@@ -5,6 +5,12 @@ this document before it needs a line of code.
 
 The prototype in [`../prototype/`](../prototype/) is the visual reference for everything below.
 
+**Implementation status.** The client in [`../client/`](../client/) implements §1–§3, §5 and the dock
+model in §4 for a **single device** (hotseat and human-vs-bots). Also live: the setup screen, the menu
+sheet, the portfolio sheet, the rules sheet, and the log sheet. Not yet built: networked seats (§7),
+the rematch screen, and the deferred sheet transitions. Where this document and the code disagree,
+**the document wins** and the code is a bug — with the deliberate differences recorded in §4.6.
+
 ---
 
 ## 1. The screen
@@ -125,7 +131,8 @@ rule. It renders, in order:
 | `ROLL` (others) | "Ada is thinking" + timer | Their cash, sets, position | *(none — showing a disabled* `Waiting` *is clutter; instead the dock shows a live log tail)* | *Trade* (out of turn) |
 | `PURCHASE` | "Land on Ferrow St" | Deed card, compact: rent ladder + "you have $420 → $360" | **Buy for $60** | *Auction it* |
 | `PURCHASE` (can't afford) | "You can't cover $60" | Deed, greyed primary explanation | **Auction it** | — |
-| `AUCTION` (live) | "Auction · Ferrow St · highest $85 (Ada)" | Stepper: `$90` with − / + and an editable field | **Bid $90** | *Pass* |
+| `AUCTION` (on the clock) | "Auction · Ferrow St · highest $85 (Ada)" | Stepper: `$90` with − / + and an editable field | **Bid $90** | *Pass* |
+| `AUCTION` (waiting your turn) | "Auction · Ferrow St · Ada to bid" | Highest bid and the seats still in, in turn order | — | *Pass* (final) |
 | `AUCTION` (spectating) | "Ada leads at $85" | Highest bid, bidders left, timer | — | — |
 | `POST_ROLL` | "Your move" | Your sets as compact rows with build buttons; rent-preview if relevant | **End turn** | *Trade* · *Manage* |
 | `DEBT` | "You owe Ada $120" | `owed 120 · cash 40 · can raise 180` + a "raise" list with the three best moves | **Pay $120** (disabled until affordable) | *Manage* · *Declare bankruptcy* (danger, isolated) |
@@ -134,6 +141,31 @@ rule. It renders, in order:
 
 The dock **never** disables its primary action without explaining why in the context line. A disabled
 button with no reason is a bug, not a state.
+
+### 4.6 Where the shipped client knowingly differs
+
+Three decisions taken while building, each because the spec's version was worse in a real game:
+
+1. **Auctions are turn-based, and the dock says whose turn it is.** §4.1 originally assumed an
+   open-floor auction. In a free-for-all the dock has no natural "waiting" state and, worse, the
+   engine cannot bound the bidding: a rival bot with a $1 margin over the standing bid will raise
+   forever (measured: 969 bids in one traced game). The rule is now seat-by-seat in turn order — see
+   [04 §5](04-rules-spec.md) — and the dock distinguishes *on the clock* from *waiting your turn*.
+   A player who is waiting gets **no action**, not a disabled button.
+2. **A disabled button carries no action at all.** The portfolio link used to keep `END_TURN` bound
+   for the keyboard shortcut, so pressing `r` while the button looked inert ended the turn and got
+   "You cannot end the turn now." A disabled control is now actionless, and every shortcut is
+   resolved against the same model the visible buttons come from.
+3. **Debt shows a way out, never a dead end.** The `DEBT` row above lists *Manage* as secondary; in
+   practice a player who is short has to *choose* what to sell, so the shipped dock puts the three
+   best raise moves inline (sell hotel → sell house → mortgage the least valuable deed, keeping sets
+   intact), with bankruptcy isolated below them. Same rule as everywhere else: no phase may show an
+   empty dock.
+
+There is a fourth, smaller one: **bots propose trades.** Without it no sets ever form and games never
+end, so the session loop asks the bot for a trade proposal when the human's post-roll dock is up and
+the table has no open offer. This is bot behaviour, not UI, but it is visible on screen and is
+recorded here so nobody deletes it as dead code.
 
 ### 4.2 Bodies
 

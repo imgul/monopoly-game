@@ -6,12 +6,13 @@ PARCEL is an open-source, self-hostable take on the classic 40-space property-tr
 the one everybody knows, rebuilt so that it fits on one screen, asks for exactly one decision at a
 time, and doesn't look like a spreadsheet with a monopoly board bolted to it.
 
-> **Status: design phase.** This repository currently contains the research, the complete rules
-> specification, the board and economy for the original theme, the engine/network/UI specifications,
-> and a clickable UI prototype. No production code yet — see the [roadmap](docs/09-roadmap.md).
+> **Status: playable locally.** The rules engine is complete and tested, and the browser client plays a
+> real game — hotseat, or solo against bots. Not built yet: networked rooms (see
+> [the roadmap](docs/09-roadmap.md#11-where-the-build-actually-is)).
 
 <p align="center">
-  <a href="prototype/">Clickable prototype</a> ·
+  <a href="#run-it">Run it</a> ·
+  <a href="prototype/">Prototype</a> ·
   <a href="docs/">Design documents</a> ·
   <a href="docs/01-research-thesis.md">Why another one?</a> ·
   <a href="docs/04-rules-spec.md">Rules spec</a>
@@ -29,6 +30,41 @@ time, and doesn't look like a spreadsheet with a monopoly board bolted to it.
    12 hotels, mortgage interest, debt and bankruptcy to a player or to the bank — all implemented and
    all *tested*, with house rules as explicit toggles rather than accidents.
 4. **Yours.** MIT licensed, one Node process, no database required, deploys to a $0 host or a LAN box.
+
+## Run it
+
+Requires Node 20 or newer. No global installs, no database, no API keys.
+
+```bash
+npm install
+npm run dev            # → http://localhost:5173
+```
+
+`npm run dev` starts the client with Vite. Pick a seat count and a bot preset on the setup screen,
+then play: **Roll** → buy or decline → build, trade, and end your turn.
+
+Keyboard: **Enter** takes the dock's primary action (Roll, Buy, Bid, Pay, End turn — whatever is on
+the button), and each button shows its own key badge (`B` buy, `A` auction, `R` roll, …). `T` trade,
+`P` properties, `L` log, `?` rules, `Esc` closes a sheet. The badges and the keys come from the same
+model, so a key that is painted on a button always works.
+
+Other commands:
+
+| Command | What it does |
+| --- | --- |
+| `npm test` | Engine and client test suites (Vitest) |
+| `npm run typecheck` | Strict `tsc --noEmit` over the engine and the client |
+| `npm run board` | Validate `board/vantage-city.json` against the rules |
+| `npm run sim -- --games 24 --players 2,4,6` | Play games bot-vs-bot and print balance statistics |
+| `npm run build:client` | Production bundle into `client/dist` |
+
+**What is in the box:** the full rule set — mandatory auction on decline, trades, even building, the
+bank's 32 houses and 12 hotels, mortgage with interest, debt and both kinds of bankruptcy — plus
+deterministic replay, an invariant check after every action, and bots to fill the empty seats.
+
+**What is not:** online play. Everything runs in one browser tab; there is no server, no accounts and
+no persistence yet. The engine is a pure reducer precisely so that a networked layer can be added
+without touching the rules.
 
 ## Why this exists
 
@@ -61,9 +97,11 @@ PARCEL treats those complaints as the specification. Read
 
 ## Prototype
 
-[`prototype/`](prototype/) is a dependency-free, clickable mock of the in-game screen: the real board
-data, four players, a phase-aware action dock, property sheets, an action log, an auction, and a
-clutter-budget toggle. Serve the repository root and open `/prototype/`:
+[`prototype/`](prototype/) is the throwaway clickable mock that was used to fix the look before any
+real code existed: the real board data, four players, a phase-aware action dock, property sheets, an
+action log, an auction, and a clutter-budget toggle. It is kept as a visual reference for
+[docs/07](docs/07-ui-spec.md) and is superseded by `client/` for actual play. Serve the repository
+root and open `/prototype/`:
 
 ```bash
 python3 -m http.server 4173 --bind 0.0.0.0

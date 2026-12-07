@@ -16,6 +16,25 @@ Six milestones. Each ends with something playable, so the project is never "almo
 Then, explicitly **after** v1: Redis adapter, spectators, i18n, custom-board gallery, turn
 "concurrency" experiments, coach mode.
 
+### 1.1 Where the build actually is
+
+| M | State | Evidence |
+| ---: | --- | --- |
+| **M0** | **Done** | `board/vantage-city.json` (40 spaces, 8 groups, 22 properties, 16+16 cards, 8 tokens); `scripts/validate-board.mjs`; board tests |
+| **M1** | **Done** | Turn loop, purchase, rent, holding, salary, jail, tax, win on elimination; deterministic replay via the action log + `hash.ts` |
+| **M2** | **Done** | Buildings, mortgage, auctions, trades, decks, debt, both bankruptcies; invariant checks after every action; `fuzz.spec.ts` |
+| **M3** | **Done (local)** | `client/` — real board, real dock, setup screen, hotseat, bots in empty seats. Single-device only; the networked version is M4 |
+| **M4** | Not started | No server yet. `session.ts` is deliberately transport-agnostic (actions in, state out) so a socket driver can wrap it |
+| **M5** | Partial | Bots (`balanced`, plus `cautious`/`aggressive` presets) and the rules sheet exist; lobby, log filters, rematch and the a11y audit do not |
+
+Two notes on this table:
+
+- **M3 pulled M5's bots forward.** Playing alone is the primary way most people will meet this game, so the
+  hotseat client ships with seats filled by bots rather than with a sad empty chair. Bots are also what make
+  the client testable end-to-end: a session test plays a whole game in under a second.
+- **M2's exit criterion was the fuzz target, and it was met at 120 games, not 20,000.** The 20,000-game run is
+  a CI job, not a development loop; until it exists, treat the fuzz suite as evidence rather than proof.
+
 ---
 
 ## 2. What "v1" means (definition of done)

@@ -133,12 +133,22 @@ Purchase is never automatic. There is no "auto-buy" option.
 Triggered by a decline (or by an unaffordable landing), and by a bank-seized property after a
 bankruptcy to the bank (§8.3).
 
-- **Eligible bidders:** every player not eliminated who is not in debt, and the player who declined.
-  A player may bid **up to their cash**; a bid above cash is rejected.
+- **Eligible bidders:** every player not eliminated who is not in debt, including the player who
+  declined. A player may bid **up to their cash**; a bid above cash is rejected. Eligibility is fixed
+  when the auction opens; a player who goes broke mid-auction drops out of the order.
 - **Opening:** the auction opens at **$10**. A bid may exceed the previous bid by **any whole dollar
-  amount ≥ $1**. No turn order.
-- **Timer:** default 20 s per auction, **reset by any bid**, hard cap 90 s. On expiry, the highest bid
-  wins; if there are no bids the property stays with the bank (unsold) and no money moves.
+  amount ≥ $1**.
+- **Turn order closes the auction.** Bidding proceeds **seat by seat in turn order**, starting with
+  the player who declined (who is therefore also the opener). Only the seat on the clock may bid or
+  pass. A pass is final for that round of bidding; when the clock comes back around to a player who
+  has already passed, or only one bidder remains, the highest bid wins. **[resolution]** — a free-for-
+  all auction has **no termination pressure**: at equal pace a rival can raise by $1 indefinitely, and
+  a bot with a margin over the current bid will. Turn order gives every auction a bounded number of
+  bids (at most one action per seat per round) and makes the outcome depend on who wants the property
+  most, not on who is willing to click longest.
+- **Timer:** default 20 s per auction, **reset by any bid**, hard cap 90 s. On expiry, the clock
+  holder's turn is forfeited as a pass, and the auction settles on the same rule as above; if there
+  are no bids at all the property stays with the bank (unsold) and no money moves.
 - **Settlement:** the winner pays the bank and receives the deed. Winning an auction does **not**
   grant a turn and does **not** refund a starting bid.
 - **Ties** are impossible because each bid must strictly exceed the last.

@@ -36,6 +36,7 @@ export { validateTradeDraft } from './trade.ts';
 
 // --- utilities ----------------------------------------------------------------------------------
 export { fmtMoney, fmtSigned, fmtCashDelta, moneyRange } from './format.ts';
+export { at, player, current, ownedTiles, solvent, levelOf } from './util.ts';
 export { rollDice, nextDie, shuffle, scriptedDice, mixSeed } from './rng.ts';
 
 // --- types --------------------------------------------------------------------------------------

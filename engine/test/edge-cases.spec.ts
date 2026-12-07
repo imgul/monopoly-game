@@ -64,11 +64,14 @@ describe('E01–E05 · landing and rent', () => {
     const afterDecline = act(BOARD, landed.state, me, { t: 'DECLINE' }).state;
     expect(afterDecline.phase).toBe('AUCTION');
     const before = cash(afterDecline, me);
-    // p2 pushes the price up, then passes; the winner pays the final bid, not the printed $60
-    const up = act(BOARD, afterDecline, 'p2', { t: 'BID', amount: 25 }).state;
-    // 30 is the highest any rival can meet, so the auction settles on this bid
-    const won = act(BOARD, up, me, { t: 'BID', amount: 30 });
-    const settled = act(BOARD, won.state, 'p1', { t: 'PASS_AUCTION' }).state;
+    // Bidding is turn-based (docs/04 §5) and the clock starts on the seat that declined.
+    const rival = s.players.find((p) => p.id !== me)!.id;
+    expect(afterDecline.auction?.toAct).toBe(me);
+
+    // The decliner bids $30 — the final bid, not the printed $60 — and the rival passes.
+    const won = act(BOARD, afterDecline, me, { t: 'BID', amount: 30 });
+    expect(won.state.auction?.toAct).toBe(rival);
+    const settled = act(BOARD, won.state, rival, { t: 'PASS_AUCTION' }).state;
     // the winner pays the winning bid, which is 30 and not the printed 60
     expect(cash(settled, me)).toBe(before - 30);
     expect(settled.tiles[KILN]!.owner).toBe(me);

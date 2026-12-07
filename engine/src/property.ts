@@ -15,7 +15,7 @@ import {
   houseRefund,
   unmortgageCost,
 } from './rules.ts';
-import type { PlayerId, TileIndex } from './types.ts';
+import type { Auction, PlayerId, TileIndex } from './types.ts';
 import { at, player, solvent } from './util.ts';
 import { phaseAfterDecision } from './turn.ts';
 
@@ -71,7 +71,7 @@ export function startAuction(ctx: Ctx, tile: TileIndex, fromBank: boolean): void
     .filter((p) => p.cash >= 1)
     .map((p) => p.id);
 
-  s.auction = { tile, high: 0, highBy: null, active: eligible, bids: [], fromBank };
+  s.auction = { tile, high: 0, highBy: null, toAct: eligible[0] ?? null, active: eligible, bids: [], fromBank };
   s.phase = 'AUCTION';
   s.rentMultiplier = null;
   ctx.ev.push({ type: 'AUCTION_START', text: `Auction: ${space.name}. Bidding opens at $10.`, tags: ['auction'], tile });
@@ -90,7 +90,25 @@ export function handleBid(ctx: Ctx, who: PlayerId, amount: number): void {
   auction.high = amount;
   auction.highBy = who;
   auction.bids.push({ by: who, amount });
+  auction.toAct = nextBidder(auction, who);
   ctx.ev.push({ type: 'BID', player: who, text: `${p.name} bids ${fmtMoney(amount)}.`, tags: ['auction'], amount, tile: auction.tile });
+}
+
+/**
+ * The next seat that may act in an auction, after `from`. Turn-based bidding keeps an auction short and
+ * fair: without it a single player can raise by $1 indefinitely and the table watches one person click.
+ */
+export function nextBidder(auction: Auction, from: PlayerId | null): PlayerId | null {
+  if (auction.active.length === 0) return null;
+  if (!from) return auction.active[0] ?? null;
+  const start = auction.active.indexOf(from);
+  if (start < 0) return auction.active[0] ?? null;
+  // The clock moves to the *next* seat after the bidder, wrapping once around the active bidders.
+  for (let step = 1; step <= auction.active.length; step++) {
+    const cand = auction.active[(start + step) % auction.active.length];
+    if (cand) return cand;
+  }
+  return null;
 }
 
 export function handlePassAuction(ctx: Ctx, who: PlayerId): void {
@@ -98,6 +116,7 @@ export function handlePassAuction(ctx: Ctx, who: PlayerId): void {
   const auction = s.auction;
   if (!auction) throw new Error('no auction');
   auction.active = auction.active.filter((x) => x !== who);
+  if (auction.toAct === who) auction.toAct = nextBidder(auction, who);
   ctx.ev.push({ type: 'PASS_AUCTION', player: who, text: `${player(s, who).name} passes.`, tags: ['auction'], tile: auction.tile });
 
   // Settle when nobody is left, or when only the leader remains (no rival can outbid them).

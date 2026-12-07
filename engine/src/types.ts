@@ -186,6 +186,11 @@ export interface Auction {
   /** highest bid so far, 0 before the first bid */
   high: number;
   highBy: PlayerId | null;
+  /**
+   * Whose turn it is to act in the auction. Bidding rotates so one player can never hold the floor with a
+   * chain of one-dollar raises (docs/04 §5).
+   */
+  toAct: PlayerId | null;
   /** players who may still bid, in turn order */
   active: PlayerId[];
   /** bids in order, for the log and the UI */
