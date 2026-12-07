@@ -313,3 +313,58 @@ describe('DockModel · shortcuts', () => {
     expect(trade!.sheet).toBe('trade');
   });
 });
+
+describe('DockModel · an auction you cannot win', () => {
+  it('makes passing the primary move when the lowest bid is above your cash', () => {
+    const state = fresh();
+    const you = 'p1' as PlayerId;
+    // You have $200; the standing bid is $400, so the floor ($401) is out of reach.
+    const poor = {
+      ...state,
+      phase: 'AUCTION' as const,
+      currentId: 'p2' as PlayerId,
+      auction: {
+        tile: 3,
+        high: 400,
+        highBy: 'p2' as PlayerId,
+        active: ['p1', 'p2'] as PlayerId[],
+        toAct: you,
+        passed: [],
+        bids: 6,
+      },
+      players: state.players.map((p) => (p.id === you ? { ...p, cash: 200 } : p)),
+    } as unknown as GameState;
+
+    const model = dockModel({ board, state: poor, you });
+    expect(model.kind).toBe('your-auction');
+    const primaries = model.actions.filter((a) => a.primary);
+    expect(primaries).toHaveLength(1);
+    expect(primaries[0]!.id).toBe('pass');
+    // The label says why, so the screen never asks for a decision it cannot explain.
+    expect(primaries[0]!.label).toContain("can't cover");
+    expect(model.detail).toContain('out of this one');
+  });
+
+  it('still prefers bidding when you can afford the floor', () => {
+    const state = fresh();
+    const you = 'p1' as PlayerId;
+    const rich = {
+      ...state,
+      phase: 'AUCTION' as const,
+      currentId: 'p2' as PlayerId,
+      auction: {
+        tile: 3,
+        high: 100,
+        highBy: 'p2' as PlayerId,
+        active: ['p1', 'p2'] as PlayerId[],
+        toAct: you,
+        passed: [],
+        bids: 2,
+      },
+      players: state.players.map((p) => (p.id === you ? { ...p, cash: 900 } : p)),
+    } as unknown as GameState;
+
+    const model = dockModel({ board, state: rich, you });
+    expect(model.actions.find((a) => a.primary)?.id).toBe('bid');
+  });
+});

@@ -227,7 +227,6 @@ input:focus-visible {
   display: grid;
   place-items: center;
   padding: var(--sp-3);
-  container-type: size;
 }
 
 .board {
@@ -496,6 +495,106 @@ input:focus-visible {
   color: var(--ink);
   font-family: var(--mono);
 }
+/* ---------------------------------------------------------------- dice (docs/07 §12.1) */
+
+.dice {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(6px, 1.2cqw, 10px);
+  min-height: clamp(28px, 7cqw, 56px);
+  transition: opacity var(--motion-base) ease;
+}
+.dice:not(.has-roll) {
+  opacity: 0;
+}
+.die {
+  width: clamp(26px, 7cqw, 54px);
+  height: clamp(26px, 7cqw, 54px);
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  padding: 14%;
+  gap: 4%;
+  border-radius: clamp(5px, 1.4cqw, 11px);
+  background: linear-gradient(160deg, #f7f9fc, #d9e0ea);
+  box-shadow:
+    inset 0 0 0 1px rgb(0 0 0 / 0.12),
+    0 2px 6px rgb(0 0 0 / 0.35);
+  transition: transform var(--motion-base) ease;
+}
+.die i {
+  border-radius: 50%;
+  background: #10141a;
+  box-shadow: inset 0 1px 1px rgb(255 255 255 / 0.25);
+}
+.dice.is-tumbling .die {
+  animation: die-tumble 140ms linear infinite;
+}
+.dice.is-tumbling .die:last-of-type {
+  animation-delay: 70ms;
+}
+@keyframes die-tumble {
+  0% {
+    transform: translateY(0) rotate(-8deg);
+  }
+  50% {
+    transform: translateY(-22%) rotate(7deg);
+  }
+  100% {
+    transform: translateY(0) rotate(-8deg);
+  }
+}
+.dice.doubles .die {
+  box-shadow:
+    inset 0 0 0 1px rgb(0 0 0 / 0.12),
+    0 0 0 2px var(--accent),
+    0 2px 10px rgb(0 0 0 / 0.4);
+}
+.dice-flag {
+  font: 700 clamp(8px, 1.5cqw, 11px) / 1 var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+  border: 1px solid color-mix(in oklab, var(--accent) 50%, transparent);
+  border-radius: 999px;
+  padding: 3px 7px;
+}
+
+/* a tile that has just been landed on gets one rim of light, then settles */
+.tile.just-landed {
+  animation: tile-land 700ms ease-out;
+  z-index: 4;
+}
+@keyframes tile-land {
+  0% {
+    box-shadow:
+      0 0 0 2px var(--accent),
+      0 0 22px 6px color-mix(in oklab, var(--accent) 55%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+
+/* the travelling copy of a token: it is not a child of any tile, so it can cross the board */
+.board {
+  position: relative;
+}
+.token-ghost {
+  /* fixed, so the board's camera transform cannot scale it and page scroll cannot move it */
+  position: fixed;
+  z-index: 60;
+  pointer-events: none;
+  outline: 1px solid rgb(255 255 255 / 0.7);
+  box-shadow: 0 3px 10px rgb(0 0 0 / 0.55);
+  transition: transform cubic-bezier(0.34, 1.3, 0.64, 1);
+  will-change: transform;
+}
+.token-ghost.over {
+  transform: scale(1.25);
+}
+
 .centre .hint {
   font-size: var(--fs-xs);
   color: var(--ink-faint);
@@ -612,6 +711,17 @@ input:focus-visible {
 .btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+/* the touch-only drag handle; on a desktop it is not rendered as a control at all */
+.dock-handle {
+  display: none;
+}
+.dock-extra {
+  display: contents;
+}
+.dock-extra > .btn {
+  flex: 1;
 }
 
 .dock-rule {
@@ -1139,6 +1249,49 @@ input:focus-visible {
   border-color: color-mix(in oklab, var(--warn) 55%, var(--line));
 }
 
+/* ============================================== the board viewport & camera */
+
+/*
+ * `.boardwrap` is the window; `.board-scroll` is what the camera transforms. Keeping them separate is
+ * what lets a phone lean in on a tile without ever letting the page itself scroll sideways.
+ */
+.boardwrap {
+  position: relative;
+  overflow: hidden;
+}
+.board-scroll {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  touch-action: pan-x pan-y pinch-zoom;
+  /* the size container for `.board`: measured to the viewport, not to the padded wrapper, so the
+     board can fill the screen on a phone instead of letterboxing inside the padding */
+  container-type: size;
+}
+.board-scroll.zoomed {
+  cursor: grab;
+}
+.board-scroll.zoomed:active {
+  cursor: grabbing;
+}
+.board-scroll .board {
+  transform-origin: 0 0;
+  transition: transform var(--motion-base) cubic-bezier(0.2, 0.7, 0.2, 1);
+  will-change: transform;
+}
+.board-scroll.easing .board {
+  transition-duration: 320ms;
+}
+
+/* The camera is a phone affordance. Above the breakpoint the whole board fits and it never runs. */
+@media (min-width: 900px) {
+  .board-scroll .board {
+    transform: none !important;
+  }
+}
+
 /* ============================================================ responsive */
 
 @media (max-width: 1099px) {
@@ -1164,7 +1317,78 @@ input:focus-visible {
     max-height: 55dvh;
   }
   .board {
-    width: min(calc(100cqw), calc(100cqh - 8px), 100%);
+    /* a phone gives the board everything: it is the game */
+    width: min(calc(100cqw - 8px), calc(100cqh - 4px), 100%);
+    gap: 1px;
+    padding: 1px;
+  }
+
+  /*
+   * A 34px tile cannot hold a name, a price and a group colour at once — trying is how boards end up
+   * unreadable. On a phone the tile shows the *name*, the *group colour* and what is built there; the
+   * price moves to the dock line ("$140 to buy") and to the deed sheet. Names are set at ~2.1cqw so
+   * they are legible at rest and comfortably large once the camera leans in.
+   */
+  .tile .name {
+    font-size: clamp(7px, 2.05cqw, 10px);
+    line-height: 1;
+    padding: 0 1px;
+    -webkit-line-clamp: 2;
+  }
+  .tile .price,
+  .tile .tagline {
+    display: none;
+  }
+  .tile[data-side='bottom'] .band,
+  .tile[data-side='top'] .band {
+    height: 12px;
+  }
+  .tile[data-side='left'] .band,
+  .tile[data-side='right'] .band {
+    width: 12px;
+  }
+  .tile[data-side='bottom'] .label {
+    padding-top: 13px;
+  }
+  .tile[data-side='top'] .label {
+    padding-bottom: 13px;
+  }
+  .tile[data-side='left'] .label {
+    padding-right: 13px;
+  }
+  .tile[data-side='right'] .label {
+    padding-left: 13px;
+  }
+
+  /* corners are the only cells with room for an icon and two short lines */
+  .tile.corner .name {
+    font-size: clamp(8px, 2.3cqw, 11px);
+  }
+  .tile.corner .icon,
+  .tile.special .icon {
+    font-size: clamp(10px, 3.4cqw, 15px);
+  }
+  .tile .sub {
+    display: none;
+  }
+
+  /* the built and ownership marks are small facts with big consequences: keep them visible */
+  .tile .ownerchip {
+    width: 11px;
+    height: 11px;
+    font-size: 8px;
+  }
+  .tile .mchip {
+    font-size: 7px;
+    padding: 0 2px;
+  }
+  .tokens {
+    bottom: 11px;
+  }
+  .token {
+    width: clamp(10px, 2.6cqw, 14px);
+    height: clamp(10px, 2.6cqw, 14px);
+    font-size: 7px;
   }
   .sheet {
     left: 0;
@@ -1177,21 +1401,169 @@ input:focus-visible {
   }
 }
 
+/*
+ * Phones. Three things change here beyond "smaller": the shell uses dynamic viewport units so the
+ * address bar cannot crop the dock, the dock becomes a thumb-reachable sheet with a drag handle, and
+ * the player rail collapses into a single row of discs so the board gets the height.
+ */
 @media (max-width: 599px) {
-  .boardwrap {
-    padding: var(--sp-2);
+  :root {
+    --topbar-h: 48px;
+    --fs-md: 16px; /* 16px stops iOS zooming the page when a field is focused */
   }
+
+  .app {
+    grid-template-rows: var(--topbar-h) minmax(0, 1fr) auto auto;
+    /* dvh where supported: with the URL bar showing, 100vh hides the dock behind it */
+    height: 100dvh;
+  }
+
+  .boardwrap {
+    padding: var(--sp-1) var(--sp-2) var(--sp-2);
+  }
+
+  .topbar {
+    gap: var(--sp-2);
+    padding: 0 var(--sp-2);
+  }
+  .wordmark {
+    letter-spacing: 0.1em;
+  }
+  .status {
+    font-size: var(--fs-xs);
+    text-align: right;
+    white-space: nowrap;
+  }
+  .icon-btn {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0 var(--sp-2);
+  }
+
+  /* the player rail: discs only, one row, always all of them visible */
+  .players {
+    padding: var(--sp-1) var(--sp-2);
+    gap: var(--sp-1);
+    justify-content: space-between;
+  }
+  .chip {
+    min-height: 44px;
+    min-width: 44px;
+    flex: 1 1 0;
+    justify-content: center;
+    padding: 0;
+    gap: 0;
+    border-radius: var(--r-md);
+  }
+  .chip .who {
+    display: none;
+  }
+  .chip .swatch {
+    width: 30px;
+    height: 30px;
+  }
+  .chip.you .swatch {
+    box-shadow: 0 0 0 2px var(--bg), 0 0 0 3px var(--pc);
+  }
+  .chip.turn {
+    background: var(--surface-3);
+  }
+
+  /* the dock: a sheet you can grab, with the primary action always reachable */
   .dock {
-    padding: var(--sp-2) var(--sp-3);
+    position: relative;
+    padding: var(--sp-2) var(--sp-3) max(var(--sp-3), env(safe-area-inset-bottom));
+    gap: var(--sp-2);
+    max-height: 46dvh;
+    border-radius: var(--r-lg) var(--r-lg) 0 0;
+    box-shadow: 0 -6px 18px rgb(0 0 0 / 0.28);
+    transition: max-height var(--motion-base) ease;
+  }
+  .dock::before {
+    content: '';
+    position: absolute;
+    top: 6px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 36px;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--surface-3);
+  }
+  .dock-handle {
+    display: block;
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 20px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .dock > *:nth-child(2) {
+    padding-top: var(--sp-2);
+  }
+  .dock .context {
+    font-size: var(--fs-md);
+    line-height: 1.3;
+  }
+  .dock .detail {
+    font-size: var(--fs-sm);
+  }
+  .dock-actions {
+    gap: var(--sp-2);
   }
   .btn {
-    min-height: 46px;
+    min-height: 52px;
+    border-radius: var(--r-md);
+    font-size: var(--fs-md);
   }
+  .btn.primary {
+    min-height: 56px;
+    box-shadow: 0 4px 14px color-mix(in oklab, var(--accent) 30%, transparent);
+  }
+  .btn .key {
+    display: none; /* there is no keyboard to promise */
+  }
+
+  /* a peeked dock shows the context line and the primary only: the board keeps its height */
+  .dock.peeking .dock-less {
+    display: none;
+  }
+
+  .sheet {
+    max-height: 78dvh;
+  }
+  .sheet-body {
+    padding: 0 var(--sp-3) var(--sp-4);
+  }
+
+  .toasts {
+    bottom: auto;
+    top: calc(var(--topbar-h) + var(--sp-2));
+  }
+
   .setup {
-    padding: var(--sp-3);
+    padding: var(--sp-2);
+    align-items: start;
+    overflow-y: auto;
+    max-height: 100dvh;
   }
   .setup-card {
-    padding: var(--sp-4);
+    padding: var(--sp-4) var(--sp-4) var(--sp-5);
+    border-radius: var(--r-lg);
+    width: 100%;
+  }
+  .setup .lede {
+    font-size: var(--fs-sm);
+  }
+  .seat {
+    min-height: 52px;
+  }
+  .setup .pick {
+    min-height: 44px;
   }
 }
 

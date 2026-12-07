@@ -13,6 +13,9 @@ import { h, fill } from './dom.ts';
 export interface DockView {
   el: HTMLElement;
   render(model: DockModel, handlers: DockHandlers): void;
+  /** collapse to context + primary so the board can breathe (phones only; docs/07 §12.3) */
+  setPeeking(peek: boolean): void;
+  readonly peeking: boolean;
 }
 
 export interface DockHandlers {
@@ -25,6 +28,25 @@ export function createDockView(): DockView {
   const el = h('aside', { class: 'dock', 'aria-label': 'Actions' });
   const head = h('div');
   const actions = h('div', { class: 'dock-actions' });
+
+  /**
+   * The handle only exists for touch. It is a real button so it can be found and pressed without a
+   * drag, which matters for anyone using a switch or a screen reader on a phone.
+   */
+  const handle = h('button', {
+    class: 'dock-handle',
+    type: 'button',
+    'aria-label': 'Show or hide the extra actions',
+    'aria-expanded': 'true',
+  });
+
+  let peek = false;
+  const setPeeking = (next: boolean) => {
+    peek = next;
+    el.classList.toggle('peeking', next);
+    handle.setAttribute('aria-expanded', next ? 'false' : 'true');
+  };
+  handle.addEventListener('click', () => setPeeking(!peek));
 
   function render(model: DockModel, handlers: DockHandlers): void {
     fill(
@@ -59,9 +81,18 @@ export function createDockView(): DockView {
     const normal = model.actions.filter((a) => !a.danger).map((a) => byId.get(a.id)!);
     const danger = model.actions.filter((a) => a.danger).map((a) => byId.get(a.id)!);
 
-    fill(actions, ...normal, ...(danger.length ? [h('div', { class: 'dock-rule' }), ...danger] : []));
+    const extras = normal.slice(1).map((node) => h('div', { class: 'dock-extra dock-less' }, node));
+    const dangerBlock = danger.length ? [h('div', { class: 'dock-rule dock-less' }), ...danger] : [];
+    fill(actions, ...normal.slice(0, 1), ...extras, ...dangerBlock);
   }
 
-  fill(el, head, actions);
-  return { el, render };
+  fill(el, handle, head, actions);
+  return {
+    el,
+    render,
+    setPeeking,
+    get peeking() {
+      return peek;
+    },
+  };
 }

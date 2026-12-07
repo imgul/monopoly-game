@@ -243,6 +243,9 @@ Sizing is done with `clamp()` and **container queries**, never with a CSS `trans
 board (that breaks hit targets and text rendering). Type sizes clamp: `11px → 13px` for tile names,
 `13px → 15px` for dock copy, `24px → 28px` for the primary action label.
 
+The compact-board row is **superseded** by §12.2: on a phone the board stays whole and the camera
+leans in, which keeps the map rather than replacing it with a list.
+
 **Safe areas**: the dock uses `env(safe-area-inset-bottom)`; heights use `dvh`, not `vh`.
 
 ---
@@ -340,8 +343,10 @@ because they encode information.
 
 | Event | Duration | Easing | Reduced motion |
 | --- | --- | --- | --- |
-| Token step | 90 ms/tile | `ease-in-out` | instant |
-| Dice settle | 320 ms | spring(1, 90, 14) | instant |
+| Token step | 60–130 ms/tile (shorter paths are slower, capped at 900 ms total) | `cubic-bezier(.34,1.3,.64,1)` | instant |
+| Dice tumble → settle | 420 ms, faces change every 70 ms | linear tumble, then the engine's faces | instant |
+| Board camera lean | 320 ms | `cubic-bezier(.2,.7,.2,1)` | instant |
+| Landed-tile pulse | 700 ms, once | `ease-out` | skipped |
 | Sheet in/out | 180 ms | `cubic-bezier(.2,.8,.2,1)` | 120 ms fade |
 | Cash chip float | 600 ms | `ease-out` | static chip for 1.2 s |
 | Turn halo pulse | 2.4 s | `ease-in-out` | static |
@@ -352,7 +357,113 @@ No screen shake, no confetti except on `GAME_OVER`, no particle effects, no soun
 
 ---
 
-## 12. Empty, loading, error and edge states (copy + behaviour)
+## 12. The phone: making it feel like a game you hold
+
+A desktop browser can render the whole board and be done with it. A phone cannot: at 390 px wide with
+the dock showing, a tile is **34 px** and a name set to fit it is **6 px** — precisely the "unreadable
+board state" that [docs/01](01-research-thesis.md) found in every commercial review. The phone design
+is therefore not a smaller desktop. It is four decisions.
+
+### 12.1 The roll is an event
+
+The engine decides the dice (`state.roll`, and a `ROLL` event carrying the text); the client only
+performs it. That ordering is load-bearing: **the tumble is a lie about timing, never about numbers.**
+The faces spin for ~420 ms and always settle on the pair the engine already committed to, so a player
+can never be shown a six that lands as a three.
+
+- **Dice sit in the centre of the board**, where the eye already is and where the screen currently says
+  nothing. Pips are laid out on a 3 × 3 grid, so a face reads at a glance rather than as a numeral.
+- **Doubles get their own beat** — the faces take an accent rim and an `again` flag, because doubles
+  mean a second roll and the game should say so without a line of text.
+- **The token walks** the exact `path` the engine emitted for the `MOVE` event, hopping tile to tile at
+  60–130 ms per hop (shorter paths hop slower). The travelling token is a *copy*: the original is
+  re-parented once, at the end, rather than re-rendered eight times.
+- **The landed tile pulses** once (700 ms, one rim of accent light), then settles.
+- **A short haptic tick** fires on landing where the platform supports it. It is a garnish: nothing
+  depends on it, and it is absent on iOS Safari and desktop.
+
+`prefers-reduced-motion` collapses all of it to an instant state change — the dice appear on their
+faces, the token is simply at its destination, the pulse is skipped.
+
+### 12.2 The camera: the board follows the action
+
+The board is a **map you are standing on**, not a diagram you study. It fits the screen whenever nothing
+is happening, and leans in on the tile that just mattered:
+
+| Situation | Camera |
+| --- | --- |
+| Your turn, nothing landed | your own token |
+| A bot's turn | that bot's token, so you watch its piece move |
+| A tile was just landed on | that tile (outranks both) |
+| Auction, trade, debt | holds the viewer's own position |
+
+- The lean-in is capped so a tile clears **56 px** but never exceeds **2.4×**; beyond that a phone shows
+  one tile and loses the map that makes a board legible in the first place.
+- It **never shows empty space**: `clampCamera` pins the board to its window, so the edge of the board
+  behaves like the edge of a map rather than a bug. Corners cannot be centred for this reason — an edge
+  tile is centred only on its free axis.
+- It is **320 ms** and `ease`-damped, and it stands still under `prefers-reduced-motion` (the transform
+  becomes instant).
+- **It only runs below 900 px.** Above that the whole board fits, so the camera is disabled in CSS as
+  well as in code — two independent guards against a desktop board drifting.
+- A finger on the board stops re-centring: a drag means "I am looking at something else".
+- **Not a `scale()` on the tile labels.** The board is inside a real scroll viewport, and the transform
+  is applied to the board element with `transform-origin: 0 0`; hit targets stay where the eye sees them.
+
+The arithmetic lives in `client/src/state/focus.ts` — pure, so the camera is tested against exact
+numbers instead of against a browser that jsdom does not have.
+
+### 12.3 The dock is a thumb, not a toolbar
+
+- It is a **sheet with a grip**, 46 dvh at most, rounded top corners, a soft cast shadow: it reads as
+  something you can push down.
+- It has a **real collapse control** (`.dock-handle`, a 20 px button across the top, `aria-expanded`)
+  rather than a drag gesture alone, because a drag is invisible to a switch, a screen reader, and half
+  of everyone's first try. Collapsed ("peeking") keeps the context line and the primary action and hides
+  the rest; the board keeps the height.
+- **The primary is 56 px tall** and carries a soft accent glow; every other target is ≥ 44 px.
+- **Key badges are hidden** on touch. A shortcut hint on a phone is a promise the platform cannot keep.
+- **16 px inputs**, so iOS does not zoom the page when a name field is focused.
+
+### 12.4 The small screen loses information on purpose
+
+A 34 px tile cannot hold a name, a price and a group colour at once. Trying is how boards become
+unreadable. On a phone, a tile shows:
+
+| Kept | Dropped (available in the dock line, the deed sheet, and the tile's accessible name) |
+| --- | --- |
+| The name, at ~2.1 cqw (7.7 px at rest, ~12.7 px zoomed in) | the price |
+| The group colour band, widened to 12 px | the group tag (`MW`) |
+| Owner chip, mortgage mark, houses and hotels, tokens | the card-count tagline |
+| Corner icons | the corner sub-line |
+
+Nothing is actually lost: the tile's `aria-label` still states name, neighbourhood and price, and the
+dock's context line always names the tile being decided about ("You landed on Spice Row — $140 to buy
+it"). The screen reader gets the complete board; the eye gets what fits.
+
+### 12.5 What a phone still cannot verify from here
+
+There is no layout engine in this environment: `jsdom` reports zero-size rectangles, and no headless
+browser could be installed. So the camera, the dice and the dock are tested for **structure and
+arithmetic** — that a tile resolves to a camera that keeps it on screen, that the dice settle on the
+engine's numbers, that the handle is a real button with `aria-expanded`, that peeking never hides the
+primary. The visual result needs a real device, and the checks to run are in §12.6.
+
+### 12.6 The phone check-list (for a human with a phone)
+
+1. 390 × 844, portrait: the whole board is visible, no horizontal scroll, the dock's primary reachable
+   with the right thumb.
+2. Roll: dice tumble, settle on the numbers the status line reports, the token hops, the camera leans in
+   on the landing, the tile pulses.
+3. Tilt to landscape: the board goes left, the dock right, the camera stops (the board fits).
+4. Collapse the dock with the handle: the board grows, the primary stays.
+5. Turn on Reduce Motion in the OS: no tumble, no hop — the state changes instantly.
+6. VoiceOver/TalkBack: every tile announces its full condition; the handle announces "Show or hide the
+   extra actions, expanded/collapsed".
+
+---
+
+## 13. Empty, loading, error and edge states (copy + behaviour)
 
 | State | What the user sees |
 | --- | --- |
@@ -369,7 +480,7 @@ No screen shake, no confetti except on `GAME_OVER`, no particle effects, no soun
 
 ---
 
-## 13. Component inventory (the whole product)
+## 14. Component inventory (the whole product)
 
 `TopBar` · `Board` · `Tile` · `Token` · `CashChip` · `Dock` · `PrimaryAction` · `DeedStrip` · `BidStepper`
 · `TradeBuilder` · `TradeOffer` · `DebtPanel` · `Sheet` · `PlayersStrip` · `PlayerChip` · `LogDrawer`

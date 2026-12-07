@@ -56,6 +56,14 @@ describe('app boot', () => {
     expect(document.querySelector('.dock')).not.toBeNull();
     expect(document.querySelectorAll('.chip').length).toBeGreaterThan(0);
 
+    // The phone shell: the board sits in a camera viewport, the dice tray is in the middle of the
+    // board, and the dock has a handle a thumb can find.
+    expect(document.querySelector('.boardwrap > .board-scroll > .board')).not.toBeNull();
+    expect(document.querySelector('.board .centre .dice')).not.toBeNull();
+    const handle = document.querySelector<HTMLButtonElement>('.dock .dock-handle');
+    expect(handle).not.toBeNull();
+    expect(handle!.getAttribute('aria-label')).toBe('Show or hide the extra actions');
+
     // The status bar names whose turn it is rather than saying "waiting".
     const status = document.querySelector('.status')?.textContent ?? '';
     expect(status.length).toBeGreaterThan(0);
@@ -88,4 +96,71 @@ describe('app boot', () => {
       expect(lower.includes(word), `board must not contain "${word}"`).toBe(false);
     }
   });
+});
+
+describe('a whole game, driven only through the interface', () => {
+  /**
+   * The strongest test in the client suite: no session API, no dock model — just a person clicking the
+   * primary button and closing sheets, with the dice, the token walk and the camera in the path.
+   * If the theatre ever wedges the turn loop, this hangs or stops advancing.
+   */
+  it('plays from Play to standings by clicking', async () => {
+    vi.useFakeTimers();
+    // One bot, so a complete game is a few hundred steps rather than a few thousand: this test is
+    // about the interface never wedging, not about how long a six-seat game takes.
+    localStorage.setItem('parcel.bots', '1');
+    localStorage.setItem('parcel.preset', 'balanced');
+    boot();
+
+    const play = Array.from(document.querySelectorAll('button')).find((b) => b.textContent === 'Play');
+    play!.click();
+    await Promise.resolve();
+
+    let ended = false;
+    let turns = 0;
+    let lastRound = '';
+    let stalledFor = 0;
+    let stallReport = '';
+
+    // A seed can deal a long game, so the budget is generous: 2500 steps × 1 s is 40 minutes of game
+    // time. What must never happen is a game that stops *advancing* while a human keeps pressing.
+    for (let step = 0; step < 2500 && !ended; step++) {
+      stalledFor++;
+      // One bot action costs at most ~940 ms of thinking; step past exactly one per iteration.
+      await vi.advanceTimersByTimeAsync(1000);
+
+      // The standings sheet opens on its own at the end; the dock's primary becomes "Play again",
+      // so the loop must stop at the winner rather than starting a rematch.
+      const status = document.querySelector('.status')?.textContent ?? '';
+      if (status.includes('wins') || document.querySelector('.sheet[aria-label="Standings"]')) {
+        ended = true;
+        break;
+      }
+
+      const round = document.querySelector('.round')?.textContent ?? '';
+      if (round !== lastRound) {
+        lastRound = round;
+        turns++;
+        stalledFor = 0;
+      } else if (stalledFor > 150) {
+        const dock = document.querySelector('.dock')?.textContent ?? '';
+        const sheet = document.querySelector('.sheet')?.getAttribute('aria-label') ?? 'none';
+        stallReport = `stalled at ${round} · status "${status}" · dock "${dock}" · sheet ${sheet}`;
+        break;
+      }
+
+      // The human plays the way a human does: press the accented button.
+      const primary = document.querySelector<HTMLButtonElement>('.dock-actions > .btn.primary');
+      if (primary && !primary.disabled) primary.click();
+
+      // A sheet may be covering the dock (a deed, a card); close it and carry on.
+      const close = document.querySelector<HTMLButtonElement>('.sheet .sheet-close');
+      if (close && !document.querySelector('.sheet[aria-label="Standings"]')) close.click();
+    }
+
+    expect(stallReport, stallReport).toBe('');
+    expect(turns, 'the game never advanced a turn').toBeGreaterThan(1);
+    expect(ended, 'the game never reached a winner').toBe(true);
+    vi.useRealTimers();
+  }, 120_000);
 });

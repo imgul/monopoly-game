@@ -157,8 +157,9 @@ export function dockModel({ board, state, you }: DockInput): DockModel {
       };
     }
 
+    const canBid = has(legal, 'BID') && minBid <= myCash;
     const actions: DockAction[] = [];
-    if (has(legal, 'BID') && minBid <= myCash) {
+    if (canBid) {
       actions.push({
         id: 'bid',
         label: `Bid ${money(minBid)}`,
@@ -168,14 +169,25 @@ export function dockModel({ board, state, you }: DockInput): DockModel {
       });
     }
     if (has(legal, 'PASS_AUCTION')) {
-      actions.push({ id: 'pass', label: 'Pass', action: { t: 'PASS_AUCTION' }, key: 'p' });
+      // When you cannot outbid, passing *is* your move, so it is the primary — not a greyed-out bid
+      // button next to a ghost link. Otherwise Enter would do nothing at the one moment the game is
+      // waiting on you (found by playing: an auction held at a bid above your cash had no primary).
+      actions.push({
+        id: 'pass',
+        label: canBid ? 'Pass' : `Pass — you can't cover ${money(minBid)}`,
+        action: { t: 'PASS_AUCTION' },
+        primary: !canBid,
+        key: 'p',
+      });
     }
     return {
       kind: 'your-auction',
       context: leader
         ? `Auction · ${board.spaces[auction.tile]?.name ?? 'a parcel'} · highest ${money(top)} (${nameOf(state, leader)})`
         : `Auction · ${board.spaces[auction.tile]?.name ?? 'a parcel'} · you may open at $${minBid}`,
-      detail: minBid > myCash ? `You can bid up to ${money(myCash)}.` : `Your cash: ${money(myCash)}.`,
+      detail: canBid
+        ? `Your cash: ${money(myCash)}.`
+        : `Your cash is ${money(myCash)} — ${money(minBid)} is the lowest bid, so you are out of this one.`,
       actions,
       tone: 'neutral',
     };

@@ -11,8 +11,10 @@
 
 import {
   type Board,
+  type GameEvent,
   type GameState,
   type PlayerId,
+  type ReduceResult,
   type TileIndex,
   createGame,
   fmtMoney,
@@ -21,7 +23,10 @@ import {
 } from '../../engine/src/index.ts';
 import { Session, type SeatConfig } from './state/session.ts';
 import { dockModel, nameOf, shortcutFor } from './state/dock-model.ts';
+import { cameraTarget } from './state/focus.ts';
 import { createBoardView } from './ui/board-view.ts';
+import { createCamera, type BoardCamera } from './ui/camera.ts';
+import { createDiceView, haptic } from './ui/dice.ts';
 import { createDockView } from './ui/dock-view.ts';
 import { cashChip, fill, h, initials, money, qs, seatColor } from './ui/dom.ts';
 import {
@@ -68,6 +73,8 @@ class App {
 
   private root: HTMLElement;
   private boardView: ReturnType<typeof createBoardView>;
+  private camera: BoardCamera | null = null;
+  private dice: ReturnType<typeof createDiceView> | null = null;
   private dockView: ReturnType<typeof createDockView>;
   private statusEl!: HTMLElement;
   private playersEl!: HTMLElement;
@@ -76,6 +83,10 @@ class App {
   private selected: TileIndex | null = null;
   private botTimer: number | null = null;
   private busy = false;
+  /** what the camera should be holding: a tile just landed on, else where the actor stands */
+  private focusTile: TileIndex | null = null;
+  /** resolves when the current move's theatre is over, so bots never act over an animation */
+  private theatre: Promise<void> = Promise.resolve();
 
   constructor(board: Board, session: Session) {
     this.board = board;
@@ -109,7 +120,15 @@ class App {
     topbar.querySelector('[data-open="log"]')?.addEventListener('click', () => this.openSheet('log'));
     topbar.querySelector('[data-open="menu"]')?.addEventListener('click', () => this.openSheet('menu'));
 
-    const boardWrap = h('div', { class: 'boardwrap' }, this.boardView.el);
+    // The board lives inside a viewport that the camera can lean into; on a desktop the camera
+    // never moves (docs/07 §12.2). The dice sit in the middle of the board, where the eye already is.
+    this.dice = createDiceView();
+    const centre = this.boardView.el.querySelector('.centre');
+    if (centre) centre.prepend(this.dice.el);
+
+    const scroller = h('div', { class: 'board-scroll' }, this.boardView.el);
+    const boardWrap = h('div', { class: 'boardwrap' }, scroller);
+    this.camera = createCamera(scroller, this.boardView.el);
 
     const app = h('div', { class: 'app' }, topbar, boardWrap, this.dockView.el, this.playersEl);
     fill(this.root, app, this.toastsEl);
@@ -155,6 +174,8 @@ class App {
 
     this.session.subscribe(() => this.render());
     this.render();
+    this.dice?.show(this.session.state.roll);
+    requestAnimationFrame(() => this.camera?.refresh());
     this.scheduleBots();
   }
 
@@ -172,6 +193,8 @@ class App {
       onAction: (action) => this.doAction(action),
       onOpenSheet: (sheet) => this.openSheet(sheet),
     });
+
+    this.camera?.refresh();
 
     // A game that has ended shows its standings once, then leaves the dock in charge.
     if (state.phase === 'GAME_OVER' && !this.shownStandings) {
@@ -243,26 +266,94 @@ class App {
     if (!you) return;
     if (this.session.isBot(you)) return;
 
+    this.perform(() => this.session.act(you, action));
+  }
+
+  /**
+   * Run one action and stage its consequences. Everything that moves — dice, tokens, camera, cash
+   * chips — is driven from *here*, so a human move and a bot move cannot look different.
+   */
+  private perform(run: () => ReduceResult): void {
     const before = this.session.state;
-    const result = this.session.act(you, action);
+    const result = run();
     if (result.error) {
       this.toast(result.error.message, 'warn');
       return;
     }
-    this.afterMove(before, result.state, result.events.map((e) => e.text).filter(Boolean));
+    this.afterMove(before, result.state, result.events);
+  }
+
+  /** Play out a move's theatre, then hand the table back to whoever is next. */
+  private afterMove(before: GameState, after: GameState, events: GameEvent[]): void {
+    const rolled = events.find((e) => e.type === 'ROLL');
+    // A fresh roll means the previous landing is no longer news.
+    if (rolled) this.focusTile = null;
+    const moved = events.find((e) => e.type === 'MOVE');
+    const landed = events.find((e) => e.type === 'LAND');
+
+    const dice = after.roll;
+    const actor = moved?.player ?? landed?.player ?? rolled?.player ?? null;
+    const path = moved?.path ?? [];
+
+    // A roll is the one moment worth a flourish: tumble the dice, walk the token, follow it with the
+    // camera. Everything else is a state change and renders immediately.
+    if (rolled && dice) {
+      this.theatre = (this.dice?.roll(dice) ?? Promise.resolve()).then(() => {
+        if (actor && path.length > 0) {
+          this.camera?.look(path[0] ?? null);
+          return this.boardView.walk(actor, path, moved?.tile ?? after.players.find((p) => p.id === actor)?.pos ?? 0);
+        }
+        return undefined;
+      }).then(() => {
+        if (landed?.tile !== undefined) {
+          this.boardView.land(landed.tile);
+          this.focusTile = landed.tile;
+          this.camera?.look(landed.tile);
+          haptic(18);
+        }
+        this.afterMoveChrome(before, after, events);
+      });
+    } else {
+      this.theatre = Promise.resolve();
+      this.afterMoveChrome(before, after, events);
+    }
+
     this.scheduleBots();
   }
 
-  /** Publish the consequences: cash chips on the board, a status line, and the next bot move. */
-  private afterMove(before: GameState, after: GameState, lines: string[]): void {
+  /** The parts that are not theatrical: the dice face, cash chips, the status line, the camera. */
+  private afterMoveChrome(before: GameState, after: GameState, events: GameEvent[]): void {
+    if (after.roll && after.roll !== before.roll) this.dice?.show(after.roll);
+
     for (const p of after.players) {
       const prev = before.players.find((x) => x.id === p.id);
       if (!prev || prev.cash === p.cash) continue;
       const tileEl = this.boardView.el.querySelector<HTMLElement>(`.tile[data-idx="${p.pos}"]`);
       if (tileEl) cashChip(tileEl, p.cash - prev.cash);
     }
-    const line = lines[lines.length - 1];
+
+    const line = events.map((e) => e.text).filter(Boolean).at(-1);
     if (line) this.statusEl.textContent = line;
+
+    this.updateCamera(after);
+  }
+
+  /**
+   * Where the camera stands: a tile that was just landed on, otherwise the seat on the clock, so
+   * watching a bot means watching its piece move rather than a static map.
+   */
+  private updateCamera(state: GameState): void {
+    if (!this.camera) return;
+    const current = state.currentId ? state.players.find((p) => p.id === state.currentId) : null;
+    const viewer = this.session.activeViewer();
+    const mine = viewer ? state.players.find((p) => p.id === viewer) : null;
+
+    const target = cameraTarget({
+      landedTile: this.focusTile,
+      actorPos: state.phase === 'ROLL' || state.phase === 'POST_ROLL' ? current?.pos ?? null : null,
+      viewerPos: mine?.pos ?? null,
+    });
+    this.camera.look(target);
   }
 
   // ---- bots --------------------------------------------------------------------------------
@@ -275,7 +366,8 @@ class App {
     const delay = 420 + Math.random() * 520;
     this.botTimer = window.setTimeout(() => {
       this.botTimer = null;
-      this.stepBot();
+      // Never step on an unfinished roll: the table waits for the dice like a person would.
+      void this.theatre.then(() => this.stepBot());
     }, delay);
   }
 
@@ -325,7 +417,7 @@ class App {
         this.recoverBot(id);
         return;
       }
-      this.afterMove(before, result.state, result.events.map((e) => e.text).filter(Boolean));
+      this.afterMove(before, result.state, result.events);
     } finally {
       this.busy = false;
     }

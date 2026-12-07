@@ -11,7 +11,7 @@
  * attributes instead, which keeps keyboard focus where the player left it.
  */
 
-import type { Board, GameState, Player, TileIndex } from '../../../engine/src/index.ts';
+import type { Board, GameState, Player, PlayerId, TileIndex } from '../../../engine/src/index.ts';
 import { at, computeRent, fmtMoney } from '../../../engine/src/index.ts';
 import { seatColor, initials } from './dom.ts';
 
@@ -20,6 +20,16 @@ export interface BoardView {
   update(state: GameState, selected: TileIndex | null): void;
   /** called when a tile is activated (click or Enter) */
   onSelect(fn: (idx: TileIndex, el: HTMLElement) => void): void;
+  /**
+   * Walk a token along `path` and settle it on `to` (docs/07 §12.1). Resolves when it arrives, so the
+   * caller can reveal the landing consequence afterwards. A no-op when the path is empty or the user
+   * asked for reduced motion.
+   */
+  walk(seatId: PlayerId, path: TileIndex[], to: TileIndex): Promise<void>;
+  /** pulse the tile that was just landed on, so the eye can find it after the camera moves */
+  land(idx: TileIndex): void;
+  /** the token element for a seat, so the caller can measure or animate it */
+  tokenFor(seatId: PlayerId): HTMLElement | null;
 }
 
 const CORNER_ICON: Record<string, string> = {
@@ -33,6 +43,8 @@ const SPECIAL_ICON = { tax: 'Σ', transit: '⇅', utility: '⚡', deck: '❖' } 
 
 export function createBoardView(board: Board): BoardView {
   const tiles = new Map<TileIndex, HTMLElement>();
+  /** the live token element per seat, kept as they are re-rendered so travel can start from it */
+  const tokensBySeat = new Map<string, HTMLElement>();
   const el = document.createElement('div');
   el.className = 'board';
   el.setAttribute('role', 'grid');
@@ -205,7 +217,9 @@ export function createBoardView(board: Board): BoardView {
         tokens.replaceChildren();
         const here = state.players.filter((p) => p.pos === idx && !p.bankrupt);
         for (const p of here.slice(0, 5)) {
-          tokens.append(tokenEl(p, seatIndex.get(p.id) ?? 0, state.currentId === p.id));
+          const token = tokenEl(p, seatIndex.get(p.id) ?? 0, state.currentId === p.id);
+          tokensBySeat.set(p.id, token);
+          tokens.append(token);
         }
         if (here.length > 5) {
           const more = document.createElement('span');
@@ -265,13 +279,105 @@ export function createBoardView(board: Board): BoardView {
     return parts.filter(Boolean).join(', ');
   }
 
+  // ---- travel ---------------------------------------------------------------------------------
+
+  const walk = async (seatId: PlayerId, path: TileIndex[], to: TileIndex): Promise<void> => {
+    const source = tokensBySeat.get(seatId);
+    if (!source || path.length === 0) return;
+    const seat = [...tokensBySeat.keys()].indexOf(seatId);
+    const size = Math.max(8, source.getBoundingClientRect().width);
+    await flyToken(el, source, path, seatColor(seat < 0 ? 0 : seat), size);
+    landPulse(el, to);
+  };
+
+  const land = (idx: TileIndex) => landPulse(el, idx);
+
   return {
     el,
     update,
     onSelect(fn) {
       selectHandlers.push(fn);
     },
+    walk,
+    land,
+    tokenFor: (id) => tokensBySeat.get(id) ?? null,
   };
+}
+
+/**
+ * Token travel. The tokens are real elements inside their tiles, so moving one means: take a copy of it,
+ * fly the copy along the tile centres, then drop the original in the destination. Moving the original
+ * itself would mean re-parenting it 8 times and re-rendering the board on every hop.
+ */
+function prefersReducedMotion(): boolean {
+  return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+}
+
+function centreOf(board: HTMLElement, idx: TileIndex): { x: number; y: number } | null {
+  const tile = board.querySelector<HTMLElement>(`.tile[data-idx="${idx}"]`);
+  if (!tile) return null;
+  const b = board.getBoundingClientRect();
+  const t = tile.getBoundingClientRect();
+  if (b.width === 0 || t.width === 0) return null;
+  return { x: t.left - b.left + t.width / 2, y: t.top - b.top + t.height / 2 };
+}
+
+function flyToken(host: HTMLElement, source: HTMLElement, path: TileIndex[], hue: string, size: number): Promise<void> {
+  const start = source.getBoundingClientRect();
+  const ghost = source.cloneNode(true) as HTMLElement;
+  ghost.classList.add('token-ghost');
+  ghost.style.width = `${size}px`;
+  ghost.style.height = `${size}px`;
+  // Near the viewport width so hop times stay sensible; 0.6 s per hop with the 130 ms cap.
+  ghost.style.transitionDuration = prefersReducedMotion()
+    ? '0ms'
+    : `${Math.round(Math.max(60, Math.min(130, 900 / Math.max(1, path.length))))}ms`;
+  ghost.style.background = hue;
+  // Fixed, not absolute: the ghost is laid out against the viewport (see .token-ghost), so the board
+  // being scaled by the camera cannot scale it too, and page scroll cannot drag it out of place.
+  ghost.style.left = `${start.left + start.width / 2 - size / 2}px`;
+  ghost.style.top = `${start.top + start.height / 2 - size / 2}px`;
+  host.append(ghost);
+
+  const x0 = parseFloat(ghost.style.left);
+  const y0 = parseFloat(ghost.style.top);
+  const hop = Number.parseFloat(ghost.style.transitionDuration) || 0;
+  return new Promise<void>((resolve) => {
+    let i = 0;
+    const finish = () => {
+      ghost.remove();
+      resolve();
+    };
+    const step = () => {
+      if (i >= path.length) {
+        finish();
+        return;
+      }
+      const c = centreOf(host, path[i]!);
+      i++;
+      if (!c) {
+        // No layout (jsdom, or the board is hidden): skip the theatre, still resolve.
+        finish();
+        return;
+      }
+      // Both rectangles are viewport-space, so this is already correct under the camera's transform.
+      ghost.style.transform = `translate(${c.x - size / 2 - x0}px, ${c.y - size / 2 - y0}px)`;
+      ghost.classList.toggle('over', i === path.length);
+      window.setTimeout(step, hop);
+    };
+    // Two frames so the browser paints the starting position before the first transition.
+    requestAnimationFrame(() => requestAnimationFrame(step));
+  });
+}
+
+function landPulse(host: HTMLElement, idx: TileIndex): void {
+  const tile = host.querySelector<HTMLElement>(`.tile[data-idx="${idx}"]`);
+  if (!tile) return;
+  tile.classList.remove('just-landed');
+  // Force a reflow so the class re-triggers when the same tile is landed on twice.
+  void tile.offsetWidth;
+  tile.classList.add('just-landed');
+  window.setTimeout(() => tile.classList.remove('just-landed'), 900);
 }
 
 /** The name of a space before any game state is known: enough to navigate and identify it. */
