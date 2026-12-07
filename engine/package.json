@@ -1,0 +1,16 @@
+{
+  "name": "@parcel/engine",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Pure, deterministic rules engine for PARCEL",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./board/vantage-city.json": "./board/vantage-city.json"
+  },
+  "files": ["src", "board"],
+  "scripts": {
+    "build": "tsc -b"
+  }
+}

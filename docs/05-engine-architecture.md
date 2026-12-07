@@ -274,6 +274,24 @@ export function rollDice(seed: number): { d1: number; d2: number; seed: number }
   requiring ≥ 99.5% of games to terminate (the rest hitting a round cap or a turn limit). This is the
   single highest-value test in the project.
 
+### 8.1 Bugs the fuzz suite found (and what they were)
+
+The bot-vs-bot harness was written before the game was ever played end to end. Every item below was
+found within the first few hundred simulated turns, and each one is now a regression test:
+
+| Bug | How it showed | Root cause |
+| --- | --- | --- |
+| A used Get-out-of-Holding card appeared twice | `INV9` duplicate card index | The card's physical index was not tracked; a held card is *out* of its pile, so the deck needs a ledger of which card each seat holds (`state.heldCards`). |
+| Bankruptcy removed held cards from the world | `INV9` 31 of 32 cards | A bankruptcy to the bank zeroed the counter without returning the card to its deck. |
+| Hotels read as "no houses" | `INV5` group not even (4/4/0) | A hotel is stored as `houses = 0, hotel = true`; the evenness maths counted houses only. Now one `levelOf()` helper (0–4 houses, hotel = 5) is used by rent, build, sell and invariants. |
+| Selling a hotel could break even-build | `INV5` after `SELL_HOTEL` | The conversion back to four houses was not held to the even-sell rule when the bank was short. |
+| A bankruptcy left the turn pointing at an eliminated seat | `INV10 current is not solvent` | The turn only advanced when the debtor's own turn ended; a bank-seizure auction could start while `currentId` was already out. |
+| A stale trade offer *threw* on accept | Game stopped with "You only have $60" | Accepting re-validated the offer and threw; a stale offer is a normal outcome, so it is now a cancellation event, not an error. |
+| Debt deadlock | `DECLARE_BANKRUPTCY` refused forever | The bot mortgaged a street in a *built* group, which the rules refuse, and then had no other plan. It now asks `canMortgage()`/`canSellHouse()`, and a debt is always resolvable. |
+| "Collect from every player" crashed | `p1 cannot afford 10 without a debt` | Only the drawer's inability to pay opened a debt; a short *payer* hit the ledger's invariant. |
+| `CONCEDE` stranded deeds | `INV8 tile owned by bankrupt` | Conceding marked the seat bankrupt without returning its holdings; it now shares the bankruptcy-to-bank path. |
+| Bots never formed sets | Games stalled at 800+ turns | Three separate bot bugs: the trade scorer evaluated an offer from the proposer's side even for the recipient, bots declined their own open offers, and auctions were bid $1 at a time. |
+
 ---
 
 ## 9. Serialisation and persistence

@@ -16,7 +16,7 @@ recommendation" and they all close.
 | Q9 | **i18n at launch.** The card/board text is data, so translation is cheap. | English only · English + 3 | **English + a `board/*.es.json` example** to prove the seam, full translations after v1. |
 | Q10 | **Hosting.** Do we run a public instance? | Yes · self-host only | **Self-host by default**, one public demo instance with a "no promises" note and accounts for nothing. |
 | Q11 | **`handoverInterest` default.** 2025 rules removed it; many players learned the older rule. | Off (2025) · On (older) | **Off**, with the footnote shown on the deed when a mortgaged property changes hands. |
-| Q12 | **Game-end style.** Last-standing only, or a round cap by default? | Last standing · round cap | **Last standing**; the cap is a preset for a "short" night. |
+| ~~Q12~~ | ~~**Game-end style.** Last-standing only, or a round cap by default?~~ | Last standing · round cap | **Closed: last standing, no cap** (product owner, 2026-12). Measured median ~160 turns at four seats, so the classic ending needs no cap. |
 | Q13 | **Board art.** Pure CSS/SVG (as prototyped) or illustrated tiles? | CSS/SVG · illustrated | **CSS/SVG**, with an optional illustration seam (`board.artUrl`) for later. Illustrated tiles at 60 px are what make other implementations unreadable on phones. |
 | Q14 | **Repo layout.** Single package or workspaces? | Single · workspaces | **Workspaces** (`engine`, `server`, `client`, `protocol`), because the engine must be provably importable by tests and bots without a server. |
 

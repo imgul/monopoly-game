@@ -1,0 +1,12 @@
+{
+  "extends": "./engine/tsconfig.json",
+  "compilerOptions": {
+    "composite": false,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "rootDir": ".",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["node"]
+  },
+  "include": ["engine/src/**/*.ts", "engine/test/**/*.ts", "packages/**/*.ts", "scripts/**/*.ts", "vitest.config.ts"]
+}

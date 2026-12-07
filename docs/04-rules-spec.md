@@ -180,6 +180,9 @@ Legal at **any time** for the owner (subject to the global constraints), not onl
   `2 × houseCost` and places 4 houses, and then requires the usual even-sell if houses are sold.
   If the bank has fewer than 4 houses in inventory, the hotel converts to as many houses as the bank
   has, and the shortfall is credited at `floor(houseCost / 2)` per missing house. **[resolution]**
+  Either way the neighbourhood must stay within one house of its siblings: with a short bank the
+  conversion is `min(4, houses in bank)`, and it is refused if that number would leave this street more
+  than one ahead of (or behind) its neighbours. A player in that spot sells houses elsewhere first.
 - Buildings **cannot be traded** and **cannot be sold to another player**. They go to the bank only.
 
 ### 6.3 Scarce buildings
@@ -325,6 +328,16 @@ Cards are data (§03.7). Resolution rules:
 - "Pay each player" / "collect from each player": processed player by player in turn order; each
   recipient's receipt is logged separately. If the drawing player cannot pay one of them, they enter
   `DEBT` with that creditor and the rest of the card's recipients are paid after resolution.
+- **The reverse direction ("collect from every player")**: the *payer* is the one short, not the drawer.
+  Each payer who cannot cover the amount enters `DEBT` with the drawer and the card stops there; the
+  remaining payers are settled after that debt resolves. **[resolution]** — the spec previously only
+  covered the drawer paying out, and the engine threw an error on this path until the fuzz suite found
+  it. Only one debt may be open at a time, and a debt is always one payer to one payee, so this stays
+  simple.
+- **A seat that leaves the game (`CONCEDE`) hands everything back to the bank**: buildings return to
+  inventory, deeds clear their mortgages and queue for auction, and held Get-out-of-Holding cards go to
+  the bottom of their deck. **[resolution]** — identical to a bankruptcy to the bank (§8.3). Leaving
+  must never strand a deed with an eliminated seat.
 - Card effects that require a choice (none in the baseline decks) would create a dock state; the
   baseline decks have none by design, which keeps the loop simple.
 
