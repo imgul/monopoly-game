@@ -126,6 +126,8 @@ interface Body {
   wz: number;
   bounces: number;
   settled: boolean;
+  /** which resting slot this die belongs to: -1 left, +1 right */
+  slot: 1 | -1;
 }
 
 export function createDiceView(): DiceView {
@@ -141,8 +143,22 @@ export function createDiceView(): DiceView {
 
   const reduced = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
+  /**
+   * Positions are expressed in *die diameters*, converted to pixels against the die itself.
+   *
+   * This was a real bug: the transform was written in `cqw`, and inside the board that unit resolves
+   * against the 880px board rather than the 200px tray. A simulated `17cqw` was therefore 150px, not
+   * 34px — the dice flew out to opposite edges of the board instead of resting side by side.
+   */
+  const unit = () => {
+    const first = el.querySelector<HTMLElement>('.die-3d');
+    const measured = first?.getBoundingClientRect().width ?? 0;
+    return measured > 0 ? measured : 42;
+  };
+
   const paint = (b: Body) => {
-    b.el.style.transform = `translate3d(${b.x.toFixed(2)}cqw, ${b.y.toFixed(2)}cqw, ${b.z.toFixed(2)}cqw)`;
+    const u = unit();
+    b.el.style.transform = `translate3d(${(b.x * u).toFixed(1)}px, ${(b.y * u).toFixed(1)}px, ${(b.z * u).toFixed(1)}px)`;
     b.inner.style.transform = `rotateX(${b.rx.toFixed(1)}deg) rotateY(${b.ry.toFixed(1)}deg) rotateZ(${b.rz.toFixed(1)}deg)`;
   };
 
@@ -155,11 +171,16 @@ export function createDiceView(): DiceView {
   };
 
   /** Click a die onto the face it must show, adding whole turns so it looks like luck, not a snap. */
+  /** The two resting slots, in die-diameters from the tray centre: a symmetric pair. */
+  const SLOT = 0.62;
+
   const snap = (b: Body) => {
     const f = face(b);
-    b.el.style.transition = 'transform 180ms cubic-bezier(.2,1.3,.4,1)';
+    const u = unit();
+    const slot = b.slot * SLOT;
+    b.el.style.transition = 'transform 260ms cubic-bezier(.2,1.2,.4,1)';
     b.inner.style.transition = 'transform 220ms cubic-bezier(.2,1.3,.4,1)';
-    b.el.style.transform = `translate3d(${b.x.toFixed(2)}cqw, ${b.y.toFixed(2)}cqw, ${b.z.toFixed(2)}cqw)`;
+    b.el.style.transform = `translate3d(${(slot * u).toFixed(1)}px, ${(0.34 * u).toFixed(1)}px, 0px)`;
     b.inner.style.transform = `rotateX(${f.x}deg) rotateY(${f.y}deg) rotateZ(0deg)`;
     b.settled = true;
   };
@@ -204,9 +225,9 @@ export function createDiceView(): DiceView {
     b.x += b.vx * dt;
     b.y += b.vy * dt;
     b.z += b.vz * dt;
-    b.vy += 0.0085 * dt; // gravity, in tray-percent per frame²
-    b.vx *= 0.988;
-    b.vz *= 0.988;
+    b.vy += 0.00095 * dt; // gravity, in die-diameters per frame²
+    b.vx *= 0.972;
+    b.vz *= 0.972;
     b.rx += b.wx * dt;
     b.ry += b.wy * dt;
     b.rz += b.wz * dt;
@@ -231,19 +252,20 @@ export function createDiceView(): DiceView {
       }
     }
 
-    const limit = 30;
+    // The tray is ~4.6 die-widths wide, so ±1.9 keeps a die fully inside it.
+    const limit = 1.9;
     if (Math.abs(b.x) > limit) {
       b.x = Math.sign(b.x) * limit;
       b.vx *= -0.5;
     }
-    if (Math.abs(b.z) > limit) {
-      b.z = Math.sign(b.z) * limit;
+    if (Math.abs(b.z) > 1.2) {
+      b.z = Math.sign(b.z) * 1.2;
       b.vz *= -0.5;
     }
   };
 
   const energy = (b: Body) =>
-    Math.abs(b.vx) + Math.abs(b.vy) + Math.abs(b.vz) + (Math.abs(b.wx) + Math.abs(b.wy) + Math.abs(b.wz)) * 0.02;
+    Math.abs(b.vx) + Math.abs(b.vy) + Math.abs(b.vz) + (Math.abs(b.wx) + Math.abs(b.wy) + Math.abs(b.wz)) * 0.0006;
 
   const roll = (dice: readonly [number, number], opts: { quiet?: boolean; onSettle?: () => void } = {}): Promise<void> => {
     if (raf) cancelAnimationFrame(raf);
@@ -282,12 +304,15 @@ export function createDiceView(): DiceView {
         el: die.el,
         inner: die.inner,
         value,
-        x: dir * 13,
-        y: 26,
+        // Start just outside the middle, thrown towards it: the pair crosses and parts.
+        // A short throw with the pair starting apart and drifting *inwards*: they cross close to the
+        // middle and settle as a pair, which is what a casual throw looks like.
+        x: dir * 0.72,
+        y: 0.1,
         z: 0,
-        vx: dir * (0.34 + Math.random() * 0.3),
-        vy: -(0.72 + Math.random() * 0.42),
-        vz: (Math.random() - 0.5) * 0.34,
+        vx: dir * (0.004 + Math.random() * 0.004),
+        vy: -(0.024 + Math.random() * 0.01),
+        vz: (Math.random() - 0.5) * 0.006,
         rx: Math.random() * 360,
         ry: Math.random() * 360,
         rz: Math.random() * 180,
@@ -296,6 +321,7 @@ export function createDiceView(): DiceView {
         wz: (1.4 + Math.random() * 3) * dir,
         bounces: 0,
         settled: false,
+        slot: (i === 0 ? -1 : 1) as 1 | -1,
       };
       el.append(die.el);
       paint(b);
@@ -303,7 +329,7 @@ export function createDiceView(): DiceView {
     });
 
     return new Promise<void>((resolve) => {
-      const floor = 18;
+      const floor = 0.5;
       const started = performance.now();
       let last = started;
 
@@ -333,7 +359,7 @@ export function createDiceView(): DiceView {
         for (const b of bodies) {
           if (b.settled) continue;
           step(b, dt, floor);
-          if (energy(b) < 0.055 && b.bounces > 0 && b.y >= floor - 0.6) {
+          if (energy(b) < 0.0016 && b.bounces > 0 && b.y >= floor - 0.02) {
             snap(b);
           } else {
             done = false;

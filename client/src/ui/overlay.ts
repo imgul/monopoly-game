@@ -19,7 +19,7 @@ export interface Settlement {
   /** big line: who and what */
   title: string;
   /** optional second line: the arithmetic or the consequence */
-  detail?: string;
+  detail?: string | undefined;
   tone: SettlementTone;
   /** who to colour the card for */
   player?: string | null;
@@ -55,12 +55,29 @@ export function createOverlay(): OverlayView {
     rejectPending = null;
   };
 
-  const push = (s: Settlement, ms = 1150): Promise<void> => {
+  /**
+   * How long to hold the card. Long enough to read the title and the number, short enough that a
+   * fourth consecutive "$8 rent" does not feel like a tax on the player's time: the length follows the
+   * amount of text, and a card that repeats the previous one gets a shorter turn on screen.
+   */
+  const dwellFor = (s: Settlement, prev: string | null): number => {
+    const chars = s.title.length + (s.detail?.length ?? 0);
+    const base = 950 + chars * 14; // ~950ms for a short line, ~1.3s for a long one
+    const repeat = prev === s.title;
+    const capped = Math.min(1600, base);
+    return repeat ? Math.round(capped * 0.55) : capped;
+  };
+
+  let lastTitle: string | null = null;
+
+  const push = (s: Settlement, ms?: number): Promise<void> => {
     window.clearTimeout(timer);
     rejectPending?.();
     rejectPending = null;
     busy = true;
 
+    const hold = ms ?? dwellFor(s, lastTitle);
+    lastTitle = s.title;
     card.className = `settle-card ${s.tone} in`;
     card.replaceChildren();
     const title = document.createElement('strong');
@@ -86,7 +103,7 @@ export function createOverlay(): OverlayView {
         busy = false;
         rejectPending = null;
         resolve();
-      }, ms);
+      }, hold);
     });
   };
 

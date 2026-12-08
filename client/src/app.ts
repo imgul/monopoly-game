@@ -737,7 +737,15 @@ function settlementFor(
   }
 
   const rent = events.find((e) => e.type === 'RENT');
-  if (rent?.cash) return { title: `${name(rent.cash.to)} receives ${money(rent.cash.amount)}`, detail: `${name(rent.cash.from)} pays rent`, tone: 'gain', player: rent.cash.to };
+  if (rent?.cash) {
+    const payer = rent.cash.from === 'bank' ? null : name(rent.cash.from);
+    return {
+      title: `${money(rent.cash.amount)} rent`,
+      detail: payer ? `${payer} pays ${name(rent.cash.to)}` : `${name(rent.cash.to)} is paid`,
+      tone: 'gain',
+      player: rent.cash.to,
+    };
+  }
 
   const tax = events.find((e) => e.type === 'TAX');
   if (tax?.amount) return { title: `${money(tax.amount)} in tax`, detail: `${name(tax.player)} pays the bank`, tone: 'loss', player: tax.player ?? null };
@@ -749,10 +757,28 @@ function settlementFor(
   if (card?.card) return { title: card.card.text, detail: `${name(card.player)} draws`, tone: 'neutral', player: card.player ?? null };
 
   const bought = events.find((e) => e.type === 'PURCHASE');
-  if (bought) return { title: `${name(bought.player)} buys ${tileName(after, bought.tile)}`, detail: money(bought.amount ?? 0), tone: 'gain', player: bought.player ?? null };
+  if (bought) {
+    // PURCHASE carries the deed, not the price. The money is on the CASH event beside it; writing the
+    // absent amount rendered "$0" on the card, which is worse than no number at all.
+    const paid = events.find((e) => e.type === 'CASH' && e.cash?.cause.kind === 'purchase')?.cash?.amount;
+    return {
+      title: `${name(bought.player)} buys ${tileName(after, bought.tile)}`,
+      detail: paid ? `for ${money(Math.abs(paid))}` : undefined,
+      tone: 'gain',
+      player: bought.player ?? null,
+    };
+  }
 
   const won = events.find((e) => e.type === 'AUCTION_WON');
-  if (won) return { title: `${name(won.player)} wins the auction`, detail: `${tileName(after, won.tile)} for ${money(won.amount ?? 0)}`, tone: 'gain', player: won.player ?? null };
+  if (won) {
+    const paid = events.find((e) => e.type === 'CASH' && e.cash?.cause.kind === 'auction')?.cash?.amount;
+    return {
+      title: `${name(won.player)} wins the auction`,
+      detail: paid ? `${tileName(after, won.tile)} for ${money(Math.abs(paid))}` : tileName(after, won.tile),
+      tone: 'gain',
+      player: won.player ?? null,
+    };
+  }
 
   const jail = events.find((e) => e.type === 'JAILED');
   if (jail) return { title: `${name(jail.player)} is held`, detail: 'Three turns to roll a double', tone: 'loss', player: jail.player ?? null };
