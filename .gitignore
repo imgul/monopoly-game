@@ -1,0 +1,41 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build output
+dist/
+build/
+out/
+client/dist/
+server/dist/
+engine/dist/
+*.tsbuildinfo
+
+# Test output
+coverage/
+playwright-report/
+test-results/
+blob-report/
+fuzz-failures/
+
+# Runtime data — never commit a game journal or a snapshot
+data/
+*.ndjson
+
+# Local environment
+.env
+.env.*
+!.env.example
+*.local
+
+# Editors / OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.shared.json
+
+# Logs
+*.log
+npm-debug.log*

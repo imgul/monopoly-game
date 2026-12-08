@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark light" />
+<title>PARCEL — UI prototype</title>
+<meta name="description" content="Clickable prototype of PARCEL, an uncluttered open-source property-trading game." />
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+<!-- ============================== TOP BAR ============================== -->
+<header class="topbar">
+  <a class="wordmark" href="#" aria-label="PARCEL — open room menu">PARCEL<span class="dot">.</span></a>
+  <p class="status" id="status" role="status" aria-live="polite">Your turn · Round 7</p>
+  <nav class="topnav" aria-label="Game">
+    <button class="ghost" id="btn-log" aria-expanded="false" aria-controls="logdrawer">
+      Log <span class="unread" aria-label="unread entries" hidden></span>
+    </button>
+    <button class="ghost" id="btn-menu" aria-expanded="false" aria-controls="menusheet">Menu</button>
+  </nav>
+</header>
+
+<!-- ============================== MAIN ============================== -->
+<main class="table" id="table">
+
+  <section class="boardwrap" aria-label="Board">
+    <div class="board" id="board" role="group" aria-label="Vantage City, 40 spaces. Use arrow keys to move between spaces, Enter to open a deed."></div>
+    <div class="boardnote" id="boardnote"></div>
+  </section>
+
+  <!-- ============================== DOCK ============================== -->
+  <aside class="dock" id="dock" aria-label="Your action">
+    <div class="players" id="players" aria-label="Players"></div>
+    <div class="dockbody">
+      <p class="context" id="context">Your turn · Round 7</p>
+      <div class="body" id="body"></div>
+      <div class="actions" id="actions"></div>
+      <div class="secondary" id="secondary"></div>
+    </div>
+  </aside>
+
+</main>
+
+<!-- ============================== LOG DRAWER ============================== -->
+<aside class="logdrawer" id="logdrawer" aria-label="Action log" data-open="false">
+  <div class="loghead">
+    <h2>Log</h2>
+    <div class="filters" role="group" aria-label="Filter log">
+      <button class="chip on" data-filter="all">All</button>
+      <button class="chip" data-filter="money">Money</button>
+      <button class="chip" data-filter="cards">Cards</button>
+      <button class="chip" data-filter="trades">Trades</button>
+      <button class="chip" data-filter="property">Property</button>
+    </div>
+    <button class="ghost close" id="btn-log-close" aria-label="Close log">✕</button>
+  </div>
+  <ol class="loglist" id="loglist" role="log" aria-live="off"></ol>
+</aside>
+
+<!-- ============================== SHEET (one at a time) ============================== -->
+<div class="scrim" id="scrim" hidden></div>
+<section class="sheet" id="sheet" role="dialog" aria-modal="false" aria-labelledby="sheettitle" hidden>
+  <div class="sheethead">
+    <h2 id="sheettitle">Sheet</h2>
+    <button class="ghost close" id="btn-sheet-close" aria-label="Close">✕</button>
+  </div>
+  <div class="sheetbody" id="sheetbody"></div>
+</section>
+
+<!-- ============================== CLUTTER OVERLAY ============================== -->
+<div class="clutter" id="clutter" hidden aria-hidden="true"></div>
+
+<footer class="disclaimer">
+  <p>
+    <strong>Prototype.</strong> Static mock of the design in
+    <code>docs/07-ui-spec.md</code>. Board content is original.
+    Not affiliated with Hasbro or the publishers of “Monopoly”.
+  </p>
+  <p class="metaline" id="metaline"></p>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>

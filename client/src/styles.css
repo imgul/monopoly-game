@@ -1,0 +1,2190 @@
+/*
+ * PARCEL — one stylesheet, no framework (docs/07 §10).
+ *
+ * Rules this file obeys:
+ *  · design tokens only, so the light theme is a token swap;
+ *  · the accent is used for exactly one thing per screen: the next action;
+ *  · the board is sized with clamp()/container units, never transform: scale();
+ *  · every interactive target is at least 44px on touch;
+ *  · motion is opt-out under prefers-reduced-motion.
+ */
+
+:root {
+  --bg: #14161a;
+  --surface: #1c2026;
+  --surface-2: #242a32;
+  --surface-3: #2c333d;
+  --line: #333a44;
+  --ink: #e9ecf1;
+  --ink-muted: #a3adba;
+  --ink-faint: #6f7a88;
+
+  --accent: #6ea8fe;
+  --accent-ink: #0b1220;
+
+  --pos: #4fbf8b;
+  --neg: #e0715f;
+  --warn: #e0b34f;
+
+  --p1: #6ea8fe;
+  --p2: #f2a65a;
+  --p3: #9ad17a;
+  --p4: #d78ad1;
+  --p5: #62c9c3;
+  --p6: #e8c85a;
+
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 14px;
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+
+  --fs-xs: 11px;
+  --fs-sm: 13px;
+  --fs-md: 15px;
+  --fs-lg: 20px;
+  --fs-xl: 28px;
+
+  --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  --motion-fast: 120ms;
+  --motion-base: 180ms;
+  --motion-travel: 90ms;
+
+  --shadow-sheet: 0 -8px 32px rgb(0 0 0 / 0.4);
+  --shadow-pop: 0 6px 24px rgb(0 0 0 / 0.45);
+
+  --board-max: 880px;
+  --dock-w: 320px;
+  --topbar-h: 44px;
+}
+
+/* Light theme is a token swap; the group colours never change because they encode information. */
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #f7f3ec;
+    --surface: #fffdf8;
+    --surface-2: #f1ece2;
+    --surface-3: #e6e0d4;
+    --line: #d8d1c4;
+    --ink: #1d2126;
+    --ink-muted: #5b646f;
+    --ink-faint: #8a929c;
+    --accent: #2f6fe0;
+    --accent-ink: #ffffff;
+    --pos: #1f8a5b;
+    --neg: #b8402c;
+    --warn: #9a6c00;
+    --shadow-sheet: 0 -8px 32px rgb(0 0 0 / 0.16);
+    --shadow-pop: 0 6px 24px rgb(0 0 0 / 0.18);
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font: var(--fs-md) / 1.45 var(--font);
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior: none;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+button:focus-visible,
+[tabindex]:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.boot {
+  display: grid;
+  place-items: center;
+  height: 100%;
+}
+.boot-note {
+  color: var(--ink-muted);
+  font-size: var(--fs-sm);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.money {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ============================================================== app shell */
+
+.app {
+  display: grid;
+  grid-template-rows: var(--topbar-h) 1fr auto;
+  grid-template-columns: 1fr var(--dock-w);
+  grid-template-areas:
+    "top top"
+    "board dock"
+    "players players";
+  height: 100dvh;
+  height: 100vh;
+}
+
+.topbar {
+  grid-area: top;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: 0 var(--sp-3);
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.wordmark {
+  font: 700 var(--fs-md) / 1 var(--font);
+  letter-spacing: 0.14em;
+  color: var(--ink);
+  padding: var(--sp-2) var(--sp-1);
+}
+
+.status {
+  flex: 1;
+  min-width: 0;
+  color: var(--ink-muted);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
+}
+
+.topbar-right {
+  display: flex;
+  gap: var(--sp-1);
+}
+
+.icon-btn {
+  min-height: 36px;
+  padding: 0 var(--sp-3);
+  border-radius: var(--r-sm);
+  color: var(--ink-muted);
+  font-size: var(--fs-sm);
+  border: 1px solid transparent;
+}
+.icon-btn:hover {
+  color: var(--ink);
+  border-color: var(--line);
+}
+.icon-btn[aria-pressed="true"] {
+  color: var(--ink);
+  border-color: var(--line);
+  background: var(--surface-2);
+}
+.icon-btn .dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  vertical-align: middle;
+}
+
+/* ================================================================ board */
+
+.boardwrap {
+  grid-area: board;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  padding: var(--sp-3);
+}
+
+.board {
+  --n: 11;
+  width: min(100cqw, 100cqh, var(--board-max));
+  aspect-ratio: 1;
+  display: grid;
+  grid-template-columns: repeat(var(--n), 1fr);
+  grid-template-rows: repeat(var(--n), 1fr);
+  gap: 2px;
+  padding: 2px;
+  background: color-mix(in oklab, var(--bg) 80%, black);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  position: relative;
+  container-type: inline-size;
+}
+
+.tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  padding: 0;
+  text-align: center;
+  color: var(--ink);
+  transition:
+    transform var(--motion-fast) ease,
+    box-shadow var(--motion-fast) ease;
+}
+
+.tile:hover,
+.tile:focus-visible {
+  transform: translateY(-1px);
+  box-shadow: 0 3px 10px rgb(0 0 0 / 0.45);
+  z-index: 2;
+}
+
+.tile.selected {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+  z-index: 3;
+}
+
+/* Group colour band sits on the tile's inner edge, on every side: the only map of the groups. */
+.tile .band {
+  position: absolute;
+  background: var(--band, transparent);
+}
+.tile[data-side="bottom"] .band {
+  inset: 0 0 auto 0;
+  height: 11px;
+}
+.tile[data-side="top"] .band {
+  inset: auto 0 0 0;
+  height: 11px;
+}
+.tile[data-side="left"] .band {
+  inset: 0 0 0 auto;
+  width: 11px;
+}
+.tile[data-side="right"] .band {
+  inset: 0 auto 0 0;
+  width: 11px;
+}
+
+.tile .label {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  flex: 1;
+  min-height: 0;
+  color: var(--ink);
+}
+.tile[data-side="bottom"] .label {
+  padding-top: 12px;
+}
+.tile[data-side="top"] .label {
+  padding-bottom: 12px;
+}
+.tile[data-side="left"] .label {
+  padding-right: 12px;
+}
+.tile[data-side="right"] .label {
+  padding-left: 12px;
+}
+
+.tile .name {
+  font-size: clamp(6px, 1.06cqw, 11px);
+  font-weight: 600;
+  line-height: 1.1;
+  padding: 0 2px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.tile .price {
+  font: 500 clamp(6px, 0.95cqw, 10px) / 1 var(--mono);
+  color: var(--ink-muted);
+}
+
+.tile .tagline {
+  font: 600 clamp(5px, 0.8cqw, 9px) / 1 var(--mono);
+  letter-spacing: 0.04em;
+  color: var(--ink-faint);
+}
+
+.tile.corner {
+  background: var(--surface-2);
+}
+.tile.corner .name {
+  font-size: clamp(7px, 1.14cqw, 12px);
+  letter-spacing: 0.06em;
+}
+.tile.corner .icon {
+  font-size: clamp(9px, 1.5cqw, 16px);
+  color: var(--ink-muted);
+  line-height: 1;
+}
+
+.tile.special .icon {
+  font-size: clamp(8px, 1.3cqw, 14px);
+  color: var(--ink-muted);
+  line-height: 1;
+  margin-top: 2px;
+}
+
+/* ownership: an inner border in the owner's colour plus an initial chip */
+.tile.owned {
+  border-color: var(--owner);
+  /* An inset shadow shrinks the *content* box on the left and right, which was clipping names to
+     "CANAL L…" on the left column. An outline paints outside the box and costs the label nothing. */
+  outline: 2px solid var(--owner);
+  outline-offset: -2px;
+  box-shadow: none;
+}
+.tile .ownerchip {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  width: clamp(8px, 1.3cqw, 13px);
+  height: clamp(8px, 1.3cqw, 13px);
+  border-radius: 3px;
+  background: var(--owner);
+  color: #0b1220;
+  font: 700 clamp(5px, 0.75cqw, 8px) / 1 var(--font);
+  display: grid;
+  place-items: center;
+  z-index: 1;
+}
+
+.tile.mortgaged .band {
+  filter: saturate(0.35) brightness(0.8);
+}
+.tile.mortgaged::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(45deg, rgb(255 255 255 / 0.12) 0 2px, transparent 2px 5px);
+  pointer-events: none;
+}
+.tile .mchip {
+  position: absolute;
+  bottom: 1px;
+  left: 1px;
+  font: 700 clamp(5px, 0.72cqw, 8px) / 1 var(--mono);
+  background: var(--ink-faint);
+  color: var(--bg);
+  border-radius: 2px;
+  padding: 1px 2px;
+  z-index: 1;
+}
+
+/* houses as dots, hotels as a bar: shape as well as colour */
+.houses {
+  position: absolute;
+  bottom: 2px;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+  z-index: 1;
+}
+.houses i {
+  width: clamp(3px, 0.55cqw, 5px);
+  height: clamp(3px, 0.55cqw, 5px);
+  border-radius: 50%;
+  background: var(--ink);
+  display: block;
+}
+.houses i.hotel {
+  width: clamp(7px, 1.1cqw, 10px);
+  border-radius: 2px;
+  background: var(--neg);
+}
+
+.tokens {
+  position: absolute;
+  inset: auto 0 26%;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1px;
+  pointer-events: none;
+  z-index: 2;
+}
+/*
+ * The pawns are the players. At 9px a "move" is a twitch you cannot follow, which is exactly the
+ * complaint: the token appeared to teleport. They are now the largest thing on a tile after its name,
+ * with a drop shadow so they read as standing on the board.
+ */
+.token {
+  width: clamp(14px, 3.1cqw, 26px);
+  height: clamp(14px, 3.1cqw, 26px);
+  border-radius: 50%;
+  background:
+    radial-gradient(70% 70% at 34% 28%, rgb(255 255 255 / 0.85), transparent 60%),
+    var(--pc);
+  color: #0b1220;
+  font: 800 clamp(8px, 1.5cqw, 13px) / 1 var(--font);
+  display: grid;
+  place-items: center;
+  outline: 1.5px solid rgb(255 255 255 / 0.85);
+  box-shadow:
+    0 2px 4px rgb(20 26 16 / 0.45),
+    0 0 0 1px rgb(20 26 16 / 0.35);
+  transition: transform 120ms cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+.token.active {
+  transform: scale(1.18);
+  z-index: 3;
+}
+.token.active {
+  box-shadow:
+    0 0 0 2px var(--bg),
+    0 0 0 3.5px var(--pc);
+}
+.token.overflow {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+/* the centre: round, deck counts, a legend. Nothing else. */
+.centre {
+  grid-column: 2 / 11;
+  grid-row: 2 / 11;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: radial-gradient(120% 100% at 50% 0%, var(--surface-2) 0%, var(--surface) 70%);
+  padding: var(--sp-4);
+  text-align: center;
+  min-width: 0;
+}
+.centre .brand {
+  font: 700 clamp(12px, 2.6cqw, 26px) / 1 var(--font);
+  letter-spacing: 0.22em;
+  color: var(--ink);
+}
+.centre .round {
+  font: var(--fs-xs) / 1 var(--mono);
+  color: var(--ink-muted);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.centre .decks {
+  display: flex;
+  gap: var(--sp-3);
+  font-size: var(--fs-xs);
+  color: var(--ink-muted);
+}
+.centre .decks b {
+  color: var(--ink);
+  font-family: var(--mono);
+}
+/* ------------------------------------------------- 3D dice & effects (docs/07 §12.1, §13.1) */
+
+/*
+ * The dice are the most-watched object on the screen, so they get a stage of their own rather than a
+ * small slot in a column: big, centred, resting side by side with real perspective, over a soft
+ * elliptical shadow so they read as *on* the board rather than pasted onto it.
+ */
+.dice-tray {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(16px, 4.5cqw, 44px);
+  width: clamp(190px, 44cqw, 340px);
+  height: clamp(96px, 23cqw, 160px);
+  perspective: 900px;
+  perspective-origin: 50% 34%;
+  transition: opacity var(--motion-base) ease;
+  z-index: 3;
+}
+.dice-tray:not(.has-roll):not(.throws) {
+  opacity: 0;
+}
+/* a soft table shadow under the pair, so they sit on the board */
+.dice-tray.has-roll .die-3d,
+.dice-tray.throws .die-3d {
+  filter: drop-shadow(0 12px 10px rgb(30 40 25 / 0.28));
+}
+
+.die-3d {
+  --half: clamp(21px, 5.6cqw, 40px);
+  position: relative;
+  width: calc(var(--half) * 2);
+  height: calc(var(--half) * 2);
+  margin: 0;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+/* while throwing, the dice stand where the simulation puts them, from the tray centre */
+.dice-tray.throws .die-3d {
+  position: absolute;
+  left: 50%;
+  top: 40%;
+  margin-left: calc(var(--half) * -1);
+  margin-top: calc(var(--half) * -1);
+}
+
+.die-cube {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+.die-face {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  padding: 14%;
+  gap: 6%;
+  border-radius: clamp(5px, 1.3cqw, 9px);
+  background:
+    radial-gradient(120% 120% at 28% 18%, #ffffff 0%, #f4f7fb 42%, #d3dce8 100%);
+  box-shadow:
+    inset 0 0 0 1px rgb(30 40 55 / 0.22),
+    inset 0 2px 4px rgb(255 255 255 / 0.95),
+    inset 0 -4px 8px rgb(20 30 45 / 0.16);
+  backface-visibility: hidden;
+}
+.die-front {
+  transform: translateZ(var(--half));
+}
+.die-back {
+  transform: rotateY(180deg) translateZ(var(--half));
+}
+.die-right {
+  transform: rotateY(90deg) translateZ(var(--half));
+}
+.die-left {
+  transform: rotateY(-90deg) translateZ(var(--half));
+}
+.die-top {
+  transform: rotateX(90deg) translateZ(var(--half));
+}
+.die-bottom {
+  transform: rotateX(-90deg) translateZ(var(--half));
+}
+
+.die-face i {
+  border-radius: 50%;
+  background: radial-gradient(62% 62% at 34% 28%, #404a5a, #0f1319 72%);
+  box-shadow:
+    inset 0 1px 2px rgb(0 0 0 / 0.65),
+    0 0 0 0.5px rgb(255 255 255 / 0.22);
+}
+
+.dice-tray.doubles .die-face {
+  box-shadow:
+    inset 0 0 0 2px color-mix(in oklab, var(--accent) 80%, transparent),
+    inset 0 2px 4px rgb(255 255 255 / 0.95),
+    0 0 18px color-mix(in oklab, var(--accent) 50%, transparent);
+}
+.dice-tray.landed .die-cube {
+  animation: die-bounce 300ms cubic-bezier(0.2, 1.5, 0.4, 1);
+}
+@keyframes die-bounce {
+  0% {
+    scale: 1;
+  }
+  45% {
+    scale: 1.1;
+  }
+  100% {
+    scale: 1;
+  }
+}
+
+.dice-flag {
+  position: static;
+  font: 700 clamp(9px, 1.6cqw, 12px) / 1 var(--mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--accent);
+  background: color-mix(in oklab, var(--accent) 16%, var(--surface));
+  border: 1px solid color-mix(in oklab, var(--accent) 50%, transparent);
+  border-radius: 999px;
+  padding: 4px 8px;
+  white-space: nowrap;
+}
+.dice-tray.throws .dice-flag {
+  display: none;
+}
+
+/* ---------------------------------------------------------------- settlement card */
+
+/*
+ * The card that makes a turn followable: it appears over the middle of the board for about a second
+ * with the one fact that mattered. It ignores pointer events, so it can never block a click.
+ *
+ * Sized as a *centrepiece*, not a toast: at 250ms and the size of a tooltip it was invisible in a
+ * real screenshot — the only trace of an event was the dock feed.
+ */
+.settle-layer {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  z-index: 40;
+}
+.settle-card {
+  display: grid;
+  gap: clamp(2px, 0.6cqw, 6px);
+  max-width: min(80%, 460px);
+  padding: clamp(14px, 3.2cqw, 26px) clamp(20px, 4.4cqw, 40px);
+  border-radius: 16px;
+  background: color-mix(in oklab, var(--surface) 88%, transparent);
+  border: 1px solid var(--line);
+  box-shadow:
+    0 24px 70px rgb(0 0 0 / 0.55),
+    0 0 0 1px rgb(255 255 255 / 0.04) inset;
+  text-align: center;
+  opacity: 0;
+  transform: translateY(14px) scale(0.92);
+  transition:
+    opacity 150ms ease-out,
+    transform 260ms cubic-bezier(0.2, 1.45, 0.4, 1);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+.settle-card.in {
+  opacity: 1;
+  transform: none;
+}
+.settle-card strong {
+  font-size: clamp(17px, 3.1cqw, 27px);
+  line-height: 1.18;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+}
+.settle-card span {
+  font: 600 clamp(11px, 1.5cqw, 15px) / 1.35 var(--mono);
+  color: var(--ink-muted);
+}
+.settle-card.gain {
+  border-color: color-mix(in oklab, var(--pos) 60%, var(--line));
+  box-shadow:
+    0 24px 70px rgb(0 0 0 / 0.55),
+    0 0 40px color-mix(in oklab, var(--pos) 22%, transparent);
+}
+.settle-card.gain strong {
+  color: var(--pos);
+}
+.settle-card.loss {
+  border-color: color-mix(in oklab, var(--neg) 60%, var(--line));
+  box-shadow:
+    0 24px 70px rgb(0 0 0 / 0.55),
+    0 0 40px color-mix(in oklab, var(--neg) 22%, transparent);
+}
+.settle-card.loss strong {
+  color: var(--neg);
+}
+.settle-card.won {
+  border-color: var(--accent);
+  box-shadow:
+    0 0 0 1px var(--accent),
+    0 24px 80px color-mix(in oklab, var(--accent) 45%, transparent);
+}
+.settle-card.won strong {
+  color: var(--accent);
+  font-size: clamp(22px, 4cqw, 38px);
+}
+
+/* ---------------------------------------------------------------- effects layer */
+
+.fx-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 80;
+}
+
+.fx-confetti {
+  position: absolute;
+  width: 7px;
+  height: 10px;
+  border-radius: 1px;
+  animation: fx-confetti 1100ms cubic-bezier(0.15, 0.6, 0.3, 1) forwards;
+}
+@keyframes fx-confetti {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0deg) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--dx), calc(var(--dy) + 220px)) rotate(var(--rot)) scale(0.85);
+  }
+}
+
+.fx-coin {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0 -8px;
+  border-radius: 50%;
+  font: 700 10px/1 var(--mono);
+  color: #3b2a00;
+  background: radial-gradient(60% 60% at 35% 30%, #ffe89a, #e8b74a 70%);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.4), inset 0 0 0 1px rgb(120 80 0 / 0.35);
+  animation: fx-coin 760ms cubic-bezier(0.3, 0.1, 0.2, 1) forwards;
+}
+.fx-coin.gain {
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.4), 0 0 10px rgb(255 220 120 / 0.6);
+}
+@keyframes fx-coin {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.5);
+  }
+  15% {
+    opacity: 1;
+    transform: translate(calc(var(--dx) * 0.1), var(--lift)) scale(1.1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--dx), var(--dy)) scale(0.7);
+  }
+}
+
+.fx-shake {
+  animation: fx-shake 420ms ease-out;
+}
+.fx-shake-hard {
+  animation: fx-shake-hard 480ms ease-out;
+}
+@keyframes fx-shake {
+  10%,
+  90% {
+    transform: translateX(-1px);
+  }
+  30%,
+  70% {
+    transform: translateX(2px);
+  }
+  50% {
+    transform: translateX(-2px);
+  }
+}
+@keyframes fx-shake-hard {
+  10%,
+  90% {
+    transform: translate(-2px, 1px);
+  }
+  30%,
+  70% {
+    transform: translate(4px, -2px);
+  }
+  50% {
+    transform: translate(-5px, 2px);
+  }
+}
+
+.fx-float {
+  position: fixed;
+  transform: translate(-50%, -50%);
+  font: 700 15px/1 var(--mono);
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: color-mix(in oklab, var(--surface) 80%, transparent);
+  border: 1px solid var(--line);
+  animation: fx-float 950ms ease-out forwards;
+  pointer-events: none;
+  z-index: 81;
+}
+.fx-float.pos {
+  color: var(--pos);
+}
+.fx-float.neg {
+  color: var(--neg);
+}
+@keyframes fx-float {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.8);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(-50%, -80%) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -190%) scale(1);
+  }
+}
+
+.fx-flash {
+  position: absolute;
+  inset: -20%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--accent) 40%, transparent), transparent 70%);
+  animation: fx-flash 620ms ease-out forwards;
+  pointer-events: none;
+}
+@keyframes fx-flash {
+  0% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.3);
+  }
+}
+
+.centre .hint {
+  font-size: var(--fs-xs);
+  color: var(--ink-faint);
+  max-width: 26ch;
+}
+.centre .need {
+  color: var(--ink-muted);
+  font-size: var(--fs-sm);
+}
+
+/* ================================================================= dock */
+
+.dock {
+  grid-area: dock;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: var(--sp-3);
+  border-left: 1px solid var(--line);
+  background: var(--surface);
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: max(var(--sp-3), env(safe-area-inset-bottom));
+}
+
+.dock {
+  /* a game panel: a header band, a story feed, and the controls anchored at the bottom */
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+}
+.dock-now {
+  padding: var(--sp-3) var(--sp-3) var(--sp-2);
+  font: 600 var(--fs-xs) / 1.3 var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+  border-bottom: 1px solid var(--line);
+}
+.dock-feed {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  margin: 0;
+  padding: var(--sp-2) 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  mask-image: linear-gradient(to bottom, #000 82%, transparent);
+}
+.feed-row {
+  padding: 6px var(--sp-3);
+  font-size: var(--fs-sm);
+  line-height: 1.35;
+  color: var(--ink-muted);
+  border-left: 2px solid transparent;
+  animation: feed-in 220ms ease-out;
+}
+.feed-row:first-child {
+  color: var(--ink);
+  background: color-mix(in oklab, var(--surface-2) 60%, transparent);
+  border-left-color: var(--accent);
+}
+.feed-row.gain {
+  color: color-mix(in oklab, var(--pos) 85%, var(--ink));
+}
+.feed-row.loss {
+  color: color-mix(in oklab, var(--neg) 85%, var(--ink));
+}
+@keyframes feed-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.dock > div:not(.dock-feed):not(.dock-now) {
+  padding: 0 var(--sp-3);
+}
+.dock > div:first-of-type {
+  padding-top: var(--sp-3);
+}
+.dock > .dock-feed,
+.dock > .dock-now {
+  padding-left: 0;
+  padding-right: 0;
+}
+.dock .context {
+  font-size: var(--fs-lg);
+  line-height: 1.25;
+  color: var(--ink);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin-top: var(--sp-3);
+}
+.dock .detail {
+  font-size: var(--fs-xs);
+  color: var(--ink-muted);
+  margin-top: 2px;
+}
+
+.dock-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin-top: auto;
+  padding: var(--sp-3);
+  padding-bottom: max(var(--sp-3), env(safe-area-inset-bottom));
+  background: linear-gradient(to top, var(--surface) 70%, transparent);
+}
+
+.btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  min-height: 48px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: var(--fs-md);
+  font-weight: 600;
+  padding: 0 var(--sp-4);
+  width: 100%;
+  transition:
+    background var(--motion-fast) ease,
+    transform var(--motion-fast) ease;
+}
+.btn:hover {
+  background: var(--surface-3);
+}
+.btn:active {
+  transform: translateY(1px);
+}
+.btn.primary {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: transparent;
+}
+.btn.primary:hover {
+  filter: brightness(1.06);
+}
+.btn.danger {
+  margin-top: var(--sp-3);
+  border-color: color-mix(in oklab, var(--neg) 45%, var(--line));
+  color: var(--neg);
+  background: transparent;
+  min-height: 44px;
+  font-weight: 500;
+}
+/* The rare case where the honest primary *is* the dangerous action: nothing left to sell or mortgage
+   in debt. It stays a danger button (negative colour, isolated) but must still read as the one thing
+   to press, so it keeps an accent edge rather than looking like a grey ghost. */
+.btn.danger.primary {
+  background: color-mix(in oklab, var(--neg) 16%, transparent);
+  border-color: var(--neg);
+  color: var(--neg);
+  font-weight: 600;
+}
+.btn.danger.primary:hover {
+  background: color-mix(in oklab, var(--neg) 26%, transparent);
+}
+.btn.ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--ink-muted);
+  min-height: 44px;
+  font-weight: 500;
+}
+.btn.ghost:hover {
+  color: var(--ink);
+  background: var(--surface-2);
+}
+.btn .key {
+  font: 600 var(--fs-xs) / 1 var(--mono);
+  padding: 3px 5px;
+  border-radius: 4px;
+  border: 1px solid currentColor;
+  opacity: 0.6;
+}
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* the touch-only drag handle; on a desktop it is not rendered as a control at all */
+.dock-handle {
+  display: none;
+}
+.dock-extra {
+  display: contents;
+}
+.dock-extra > .btn {
+  flex: 1;
+}
+
+.dock-rule {
+  height: 1px;
+  background: var(--line);
+  margin: var(--sp-2) 0;
+}
+
+/* players chips */
+.players {
+  grid-area: players;
+  display: flex;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.players::-webkit-scrollbar {
+  display: none;
+}
+
+.chip {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 40px;
+  padding: var(--sp-1) var(--sp-3) var(--sp-1) var(--sp-1);
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink);
+  white-space: nowrap;
+  flex: none;
+}
+.chip .swatch {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--pc);
+  color: #0b1220;
+  font: 700 var(--fs-xs) / 1 var(--font);
+  display: grid;
+  place-items: center;
+}
+.chip .who {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+  text-align: left;
+}
+.chip .who b {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.chip .who span {
+  font: var(--fs-xs) / 1 var(--mono);
+  color: var(--ink-muted);
+}
+.chip.turn {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent) inset;
+}
+.chip.out {
+  opacity: 0.5;
+}
+.chip.you b::after {
+  content: " · you";
+  color: var(--ink-faint);
+  font-weight: 400;
+}
+.chip .botbadge {
+  font: 700 9px/1 var(--mono);
+  letter-spacing: 0.08em;
+  color: var(--ink-faint);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  padding: 2px 3px;
+}
+
+/* ================================================================ sheets */
+
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgb(0 0 0 / 0.42);
+  z-index: 40;
+  animation: fade var(--motion-fast) ease;
+}
+
+.sheet {
+  position: fixed;
+  z-index: 41;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-sheet);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  animation: slide-up var(--motion-base) cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* desktop: a panel docked right, never covering the board */
+  right: var(--sp-3);
+  bottom: var(--sp-3);
+  width: min(380px, calc(100vw - var(--sp-6)));
+  max-height: min(70dvh, 560px);
+  border-radius: var(--r-lg);
+}
+
+.sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  border-bottom: 1px solid var(--line);
+  flex: none;
+}
+.sheet-head h2 {
+  margin: 0;
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+.sheet-body {
+  padding: var(--sp-4);
+  overflow-y: auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+.sheet-close {
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: var(--r-sm);
+  color: var(--ink-muted);
+}
+.sheet-close:hover {
+  color: var(--ink);
+  background: var(--surface-2);
+}
+
+@keyframes slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* deed card */
+.deed {
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  overflow: hidden;
+  background: var(--surface-2);
+}
+.deed .head {
+  padding: var(--sp-3);
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in oklab, var(--band, var(--surface-3)) 26%, var(--surface-2));
+}
+.deed .head .grp {
+  font: 600 var(--fs-xs) / 1 var(--mono);
+  letter-spacing: 0.08em;
+  color: var(--ink-muted);
+  text-transform: uppercase;
+}
+.deed .head h3 {
+  margin: 2px 0 0;
+  font-size: var(--fs-lg);
+}
+.deed dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--sp-1) var(--sp-3);
+  margin: 0;
+  padding: var(--sp-3);
+  font-size: var(--fs-sm);
+}
+.deed dt {
+  color: var(--ink-muted);
+}
+.deed dd {
+  margin: 0;
+  font-family: var(--mono);
+  text-align: right;
+}
+.deed .foot {
+  padding: var(--sp-2) var(--sp-3);
+  border-top: 1px solid var(--line);
+  font-size: var(--fs-xs);
+  color: var(--ink-faint);
+}
+.deed .owner-line {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: var(--fs-sm);
+}
+.deed .owner-line .swatch {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font: 700 9px/1 var(--font);
+  color: #0b1220;
+}
+
+/* portfolio rows */
+.rowgroup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+.rowgroup .gname {
+  font: 600 var(--fs-xs) / 1 var(--mono);
+  letter-spacing: 0.06em;
+  color: var(--ink-muted);
+  text-transform: uppercase;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding: var(--sp-1) var(--sp-2);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  font-size: var(--fs-sm);
+  min-height: 40px;
+}
+.row .nm {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+.row .nm .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--band);
+  flex: none;
+}
+.row .nm span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.row .acts {
+  display: flex;
+  gap: var(--sp-1);
+  flex: none;
+}
+.icon-mini {
+  min-width: 32px;
+  min-height: 32px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line);
+  background: var(--surface-3);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--ink);
+  padding: 0 var(--sp-2);
+}
+.icon-mini:hover {
+  border-color: var(--accent);
+}
+.icon-mini:disabled {
+  opacity: 0.4;
+}
+
+.muted {
+  color: var(--ink-muted);
+}
+.faint {
+  color: var(--ink-faint);
+}
+.empty {
+  color: var(--ink-faint);
+  font-size: var(--fs-sm);
+  padding: var(--sp-3) 0;
+  text-align: center;
+}
+
+/* log */
+.log-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: var(--fs-sm);
+}
+.log-filters {
+  display: flex;
+  gap: var(--sp-1);
+  flex-wrap: wrap;
+  padding-bottom: var(--sp-2);
+}
+.log-filters button {
+  padding: 4px var(--sp-2);
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  font-size: var(--fs-xs);
+  color: var(--ink-muted);
+}
+.log-filters button[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--ink);
+}
+.logrow {
+  display: grid;
+  grid-template-columns: 34px 1fr;
+  gap: var(--sp-2);
+  padding: 5px var(--sp-1);
+  border-bottom: 1px solid color-mix(in oklab, var(--line) 50%, transparent);
+  align-items: baseline;
+}
+.logrow .n {
+  font: var(--fs-xs) / 1.4 var(--mono);
+  color: var(--ink-faint);
+  text-align: right;
+}
+.logrow .t {
+  color: var(--ink);
+}
+.logrow[data-tags~="money"] .t {
+  color: var(--ink);
+}
+
+/* trade builder */
+.trade {
+  display: grid;
+  gap: var(--sp-3);
+}
+.trade .side {
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  padding: var(--sp-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+.trade .side h3 {
+  margin: 0;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.trade .chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+}
+.pick {
+  padding: 4px var(--sp-2);
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  font-size: var(--fs-xs);
+  color: var(--ink-muted);
+  background: var(--surface-2);
+}
+.pick[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--ink);
+  background: color-mix(in oklab, var(--accent) 18%, var(--surface-2));
+}
+.pick:disabled {
+  opacity: 0.4;
+}
+.cashfield {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: var(--fs-sm);
+}
+.cashfield input {
+  width: 92px;
+  min-height: 36px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink);
+  font: var(--fs-sm) / 1 var(--mono);
+  padding: 0 var(--sp-2);
+}
+
+/* bid stepper */
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.stepper button {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  font-size: var(--fs-lg);
+  color: var(--ink);
+}
+.stepper input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  text-align: center;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink);
+  font: 600 var(--fs-md) / 1 var(--mono);
+}
+
+/* setup screen */
+.setup {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: var(--sp-5);
+  background:
+    radial-gradient(80% 60% at 50% 0%, color-mix(in oklab, var(--accent) 12%, var(--bg)) 0%, var(--bg) 70%);
+}
+.setup-card {
+  width: min(520px, 100%);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  padding: var(--sp-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  box-shadow: var(--shadow-pop);
+}
+.setup-card .brand {
+  font: 700 var(--fs-xl) / 1 var(--font);
+  letter-spacing: 0.24em;
+}
+.setup-card p.lede {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: var(--fs-sm);
+}
+.setup-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.seat {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.seat .swatch {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font: 700 var(--fs-xs) / 1 var(--font);
+  color: #0b1220;
+  flex: none;
+}
+.seat input[type="text"] {
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink);
+  padding: 0 var(--sp-2);
+  font: var(--fs-sm) / 1 var(--font);
+}
+.seat .toggle {
+  min-width: 64px;
+  min-height: 36px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  font-size: var(--fs-xs);
+  color: var(--ink-muted);
+}
+.seat .toggle[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--ink);
+}
+.setup-note {
+  font-size: var(--fs-xs);
+  color: var(--ink-faint);
+  line-height: 1.5;
+}
+
+/* toasts */
+.toasts {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--sp-5) + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  pointer-events: none;
+  width: min(420px, calc(100vw - var(--sp-5)));
+}
+.toast {
+  background: var(--surface-3);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  border-radius: var(--r-md);
+  padding: var(--sp-2) var(--sp-3);
+  font-size: var(--fs-sm);
+  box-shadow: var(--shadow-pop);
+  animation: slide-up var(--motion-base) ease;
+}
+.toast.warn {
+  border-color: color-mix(in oklab, var(--warn) 55%, var(--line));
+}
+
+/* =============================================== the printed-board look (docs/07 §12.8) */
+
+/*
+ * The reference art for this game is a *printed* board: a pale green field, tiles that read as cards
+ * with a coloured bar across the top, black hairline rules, and prices in a serif-ish roman rather than
+ * a UI grotesque. That is a different visual language from a dark dashboard, and the whole board has to
+ * commit to it or it looks like a spreadsheet with a border.
+ *
+ * These rules are scoped to the board, the centre panel and the tile faces. The dock, the sheets and
+ * the top bar stay the app's own surfaces: the interface is deliberately *not* a board game, only the
+ * board is.
+ */
+.board {
+  --board-field: #d7e4d2;
+  --board-field-edge: #c3d4bd;
+  --board-rule: #23281f;
+  --board-paper: #fbfaf4;
+  background:
+    radial-gradient(140% 120% at 50% 0%, #e3ecdf 0%, var(--board-field) 55%, var(--board-field-edge) 100%);
+  border: 2px solid var(--board-rule);
+  border-radius: 4px;
+  padding: 3px;
+  gap: 2px;
+}
+
+.tile {
+  background: var(--board-paper);
+  border: 1px solid rgb(35 40 31 / 0.55);
+  border-radius: 2px;
+  color: #19201a;
+}
+
+/* The band is the tile's card header: full width, flush with the edges, hard-edged. */
+.tile .band {
+  background: var(--band, #b9c4b4);
+  border-bottom: 1px solid rgb(35 40 31 / 0.5);
+}
+.tile[data-side='bottom'] .band {
+  inset: 0 0 auto 0;
+  height: 15px;
+  border-bottom: 1px solid rgb(35 40 31 / 0.5);
+  border-top: 0;
+}
+.tile[data-side='top'] .band {
+  inset: auto 0 0 0;
+  height: 15px;
+  border-top: 1px solid rgb(35 40 31 / 0.5);
+  border-bottom: 0;
+}
+.tile[data-side='left'] .band {
+  inset: 0 0 0 auto;
+  width: 15px;
+  border-left: 1px solid rgb(35 40 31 / 0.5);
+  border-bottom: 0;
+}
+.tile[data-side='right'] .band {
+  inset: 0 auto 0 0;
+  width: 15px;
+  border-right: 1px solid rgb(35 40 31 / 0.5);
+  border-bottom: 0;
+}
+.tile[data-side='bottom'] .label {
+  padding-top: 15px;
+}
+.tile[data-side='top'] .label {
+  padding-bottom: 15px;
+}
+.tile[data-side='left'] .label,
+.tile[data-side='right'] .label {
+  /* The band runs down one edge; the name may use the whole remaining width, so it is not padded
+     out of existence on the tall columns. */
+  padding: 2px 1px;
+}
+
+.tile .name {
+  font-family: var(--font);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+  color: #1b2419;
+  font-size: clamp(6px, 1.12cqw, 11px);
+  line-height: 1.05;
+}
+
+/*
+ * The left and right columns are 80px tall and 46px of usable width once the band is taken. A name
+ * like "CANAL LINE" cannot fit horizontally — it was rendering as "CANAL L…". Rotating the name 90°,
+ * as a printed board does, gives it the tile's full height to write in.
+ */
+.tile[data-side='left'] .label,
+.tile[data-side='right'] .label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.tile[data-side='left'] .name,
+.tile[data-side='right'] .name {
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  -webkit-line-clamp: unset;
+  -webkit-box-orient: initial;
+  display: block;
+  overflow: hidden;
+  flex: 0 1 auto;
+  max-height: 100%;
+  white-space: normal;
+  line-height: 1.02;
+  letter-spacing: 0;
+  /* two lines of vertical text fit the 80px column */
+  font-size: clamp(6px, 1.02cqw, 10px);
+}
+.tile[data-side='left'] .name {
+  transform: rotate(180deg);
+}
+.tile[data-side='left'] .price,
+.tile[data-side='right'] .price,
+.tile[data-side='left'] .tagline,
+.tile[data-side='right'] .tagline {
+  writing-mode: vertical-rl;
+  font-size: clamp(5px, 0.85cqw, 9px);
+}
+.tile[data-side='left'] .price {
+  transform: rotate(180deg);
+}
+.tile .price {
+  font-family: var(--mono);
+  font-weight: 600;
+  color: #2c3527;
+}
+.tile .tagline {
+  color: #4a5442;
+}
+
+/* corners: the reference board gives them their own little vignettes, so give them weight */
+.tile.corner {
+  background: linear-gradient(160deg, #eef1e6, #dfe6d6);
+}
+.tile.corner .name {
+  letter-spacing: 0.04em;
+  font-size: clamp(7px, 1.25cqw, 13px);
+}
+.tile.corner .icon {
+  color: #2b3526;
+}
+
+/* ownership: keep the information, lose the neon. A printed board shows a small pennant or a mark. */
+.tile.owned {
+  border-color: var(--owner);
+  box-shadow: inset 0 0 0 2px var(--owner);
+}
+.tile .ownerchip {
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.25);
+}
+
+/* the centre panel is the board's own paper, with the town crest and the dice on it */
+.centre {
+  background:
+    radial-gradient(120% 100% at 50% 0%, #e8eee1 0%, #dde6d6 70%);
+  border: 1px solid rgb(35 40 31 / 0.35);
+  border-radius: 3px;
+  color: #2a3326;
+  /* the dice are the subject; the town name is the caption */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(4px, 1.2cqw, 14px);
+  padding: clamp(8px, 2cqw, 24px);
+  overflow: hidden;
+}
+.centre-dice {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+}
+.centre .brand {
+  order: -1;
+  font-size: clamp(9px, 1.7cqw, 17px);
+  letter-spacing: 0.24em;
+  opacity: 0.75;
+}
+.centre .round {
+  font-size: clamp(8px, 1.15cqw, 12px);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+.centre .decks {
+  font-size: clamp(8px, 1.1cqw, 12px);
+  opacity: 0.55;
+}
+.centre .brand {
+  color: #1e2a1c;
+  font-weight: 800;
+  letter-spacing: 0.22em;
+  text-shadow: 0 1px 0 rgb(255 255 255 / 0.6);
+}
+.centre .round,
+.centre .hint,
+.centre .need {
+  color: #4d5a46;
+}
+.centre .decks b {
+  color: #35402e;
+}
+
+/*
+ * The printed board is a light object. In a dark interface it is the brightest thing on screen, which
+ * is exactly right — but the tile text must then stay dark regardless of the user's colour scheme, so
+ * every colour inside the board is stated explicitly above rather than inherited from the tokens.
+ */
+
+/* ============================================== the board viewport & camera */
+
+/*
+ * `.boardwrap` is the window; `.board-scroll` is what the camera transforms. Keeping them separate is
+ * what lets a phone lean in on a tile without ever letting the page itself scroll sideways.
+ */
+.boardwrap {
+  position: relative;
+  overflow: hidden;
+}
+.board-scroll {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  touch-action: pan-x pan-y pinch-zoom;
+  /* the size container for `.board`: measured to the viewport, not to the padded wrapper, so the
+     board can fill the screen on a phone instead of letterboxing inside the padding */
+  container-type: size;
+}
+.board-scroll.zoomed {
+  cursor: grab;
+}
+.board-scroll.zoomed:active {
+  cursor: grabbing;
+}
+.board-scroll .board {
+  transform-origin: 0 0;
+  transition: transform var(--motion-base) cubic-bezier(0.2, 0.7, 0.2, 1);
+  will-change: transform;
+}
+.board-scroll.easing .board {
+  transition-duration: 320ms;
+}
+
+/* The camera is a phone affordance. Above the breakpoint the whole board fits and it never runs. */
+@media (min-width: 900px) {
+  .board-scroll .board {
+    transform: none !important;
+  }
+}
+
+/* ============================================================ responsive */
+
+@media (max-width: 1099px) {
+  :root {
+    --dock-w: 280px;
+  }
+}
+
+/* tablet and phone: board on top, dock docked to the bottom, players between */
+@media (max-width: 899px) {
+  .app {
+    grid-template-columns: 1fr;
+    grid-template-rows: var(--topbar-h) 1fr auto auto;
+    grid-template-areas:
+      "top"
+      "board"
+      "players"
+      "dock";
+  }
+  .dock {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+    max-height: 55dvh;
+  }
+  .board {
+    /* a phone gives the board everything: it is the game */
+    width: min(calc(100cqw - 8px), calc(100cqh - 4px), 100%);
+    gap: 1px;
+    padding: 1px;
+  }
+
+  /*
+   * A 34px tile cannot hold a name, a price and a group colour at once — trying is how boards end up
+   * unreadable. On a phone the tile shows the *name*, the *group colour* and what is built there; the
+   * price moves to the dock line ("$140 to buy") and to the deed sheet. Names are set at ~2.1cqw so
+   * they are legible at rest and comfortably large once the camera leans in.
+   */
+  .tile .name {
+    font-size: clamp(7px, 2.05cqw, 10px);
+    line-height: 1;
+    padding: 0 1px;
+    -webkit-line-clamp: 2;
+  }
+  .tile .price,
+  .tile .tagline {
+    display: none;
+  }
+  .tile[data-side='bottom'] .band,
+  .tile[data-side='top'] .band {
+    height: 10px;
+  }
+  .tile[data-side='left'] .band,
+  .tile[data-side='right'] .band {
+    width: 10px;
+  }
+  .tile[data-side='bottom'] .label {
+    padding-top: 11px;
+  }
+  .tile[data-side='top'] .label {
+    padding-bottom: 11px;
+  }
+  .tile[data-side='left'] .label {
+    padding-right: 11px;
+  }
+  .tile[data-side='right'] .label {
+    padding-left: 11px;
+  }
+  .tile {
+    border-width: 1px;
+    border-radius: 1px;
+  }
+  .board {
+    padding: 2px;
+    gap: 1px;
+    border-width: 2px;
+  }
+
+  /* corners are the only cells with room for an icon and two short lines */
+  .tile.corner .name {
+    font-size: clamp(8px, 2.3cqw, 11px);
+  }
+  .tile.corner .icon,
+  .tile.special .icon {
+    font-size: clamp(10px, 3.4cqw, 15px);
+  }
+  .tile .sub {
+    display: none;
+  }
+
+  /* the built and ownership marks are small facts with big consequences: keep them visible */
+  .tile .ownerchip {
+    width: 11px;
+    height: 11px;
+    font-size: 8px;
+  }
+  .tile .mchip {
+    font-size: 7px;
+    padding: 0 2px;
+  }
+  .tokens {
+    bottom: 11px;
+  }
+  .token {
+    width: clamp(10px, 2.6cqw, 14px);
+    height: clamp(10px, 2.6cqw, 14px);
+    font-size: 7px;
+  }
+  .sheet {
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: auto;
+    max-height: 62dvh;
+    border-radius: var(--r-lg) var(--r-lg) 0 0;
+    border-bottom: 0;
+  }
+}
+
+/*
+ * Phones. Three things change here beyond "smaller": the shell uses dynamic viewport units so the
+ * address bar cannot crop the dock, the dock becomes a thumb-reachable sheet with a drag handle, and
+ * the player rail collapses into a single row of discs so the board gets the height.
+ */
+@media (max-width: 599px) {
+  :root {
+    --topbar-h: 48px;
+    --fs-md: 16px; /* 16px stops iOS zooming the page when a field is focused */
+  }
+
+  .app {
+    grid-template-rows: var(--topbar-h) minmax(0, 1fr) auto auto;
+    /* dvh where supported: with the URL bar showing, 100vh hides the dock behind it */
+    height: 100dvh;
+  }
+
+  .boardwrap {
+    padding: var(--sp-1) var(--sp-2) var(--sp-2);
+  }
+
+  .topbar {
+    gap: var(--sp-2);
+    padding: 0 var(--sp-2);
+  }
+  .wordmark {
+    letter-spacing: 0.1em;
+  }
+  .status {
+    font-size: var(--fs-xs);
+    text-align: right;
+    white-space: nowrap;
+  }
+  .icon-btn {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0 var(--sp-2);
+  }
+
+  /* the player rail: discs only, one row, always all of them visible */
+  .players {
+    padding: var(--sp-1) var(--sp-2);
+    gap: var(--sp-1);
+    justify-content: space-between;
+  }
+  .chip {
+    min-height: 44px;
+    min-width: 44px;
+    flex: 1 1 0;
+    justify-content: center;
+    padding: 0;
+    gap: 0;
+    border-radius: var(--r-md);
+  }
+  .chip .who {
+    display: none;
+  }
+  .chip .swatch {
+    width: 30px;
+    height: 30px;
+  }
+  .chip.you .swatch {
+    box-shadow: 0 0 0 2px var(--bg), 0 0 0 3px var(--pc);
+  }
+  .chip.turn {
+    background: var(--surface-3);
+  }
+
+  /* the dock: a sheet you can grab, with the primary action always reachable */
+  .dock {
+    position: relative;
+    padding: var(--sp-2) var(--sp-3) max(var(--sp-3), env(safe-area-inset-bottom));
+    gap: var(--sp-2);
+    max-height: 46dvh;
+    border-radius: var(--r-lg) var(--r-lg) 0 0;
+    box-shadow: 0 -6px 18px rgb(0 0 0 / 0.28);
+    transition: max-height var(--motion-base) ease;
+  }
+  .dock::before {
+    content: '';
+    position: absolute;
+    top: 6px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 36px;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--surface-3);
+  }
+  .dock-handle {
+    display: block;
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 20px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .dock > *:nth-child(2) {
+    padding-top: var(--sp-2);
+  }
+  .dock .context {
+    font-size: var(--fs-md);
+    line-height: 1.3;
+    margin-top: var(--sp-1);
+  }
+  /* the feed is desk furniture: on a phone the board needs the height, and the newest line already
+     appears in the dock header */
+  .dock-feed {
+    max-height: 96px;
+    mask-image: none;
+  }
+  .feed-row {
+    font-size: var(--fs-xs);
+  }
+  .dock-now {
+    padding: var(--sp-2) var(--sp-3) var(--sp-1);
+  }
+  .settle-card {
+    max-width: min(92%, 340px);
+  }
+  .dock .detail {
+    font-size: var(--fs-sm);
+  }
+  .dock-actions {
+    gap: var(--sp-2);
+  }
+  .btn {
+    min-height: 52px;
+    border-radius: var(--r-md);
+    font-size: var(--fs-md);
+  }
+  .btn.primary {
+    min-height: 56px;
+    box-shadow: 0 4px 14px color-mix(in oklab, var(--accent) 30%, transparent);
+  }
+  .btn .key {
+    display: none; /* there is no keyboard to promise */
+  }
+
+  /* a peeked dock shows the context line and the primary only: the board keeps its height */
+  .dock.peeking .dock-less {
+    display: none;
+  }
+
+  .sheet {
+    max-height: 78dvh;
+  }
+  .sheet-body {
+    padding: 0 var(--sp-3) var(--sp-4);
+  }
+
+  .toasts {
+    bottom: auto;
+    top: calc(var(--topbar-h) + var(--sp-2));
+  }
+
+  .setup {
+    padding: var(--sp-2);
+    align-items: start;
+    overflow-y: auto;
+    max-height: 100dvh;
+  }
+  .setup-card {
+    padding: var(--sp-4) var(--sp-4) var(--sp-5);
+    border-radius: var(--r-lg);
+    width: 100%;
+  }
+  .setup .lede {
+    font-size: var(--fs-sm);
+  }
+  .seat {
+    min-height: 52px;
+  }
+  .setup .pick {
+    min-height: 44px;
+  }
+}
+
+/* landscape phones: board left, dock right */
+@media (max-height: 520px) and (orientation: landscape) {
+  .app {
+    grid-template-columns: 1fr 260px;
+    grid-template-rows: var(--topbar-h) 1fr auto;
+    grid-template-areas:
+      "top top"
+      "board dock"
+      "players players";
+  }
+  .dock {
+    border-top: 0;
+    border-left: 1px solid var(--line);
+    max-height: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
+  .token.active {
+    box-shadow:
+      0 0 0 2px var(--bg),
+      0 0 0 4px var(--pc);
+  }
+}
