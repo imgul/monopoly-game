@@ -8,7 +8,7 @@ An open-source, self-hostable take on the 40-space property-trading game everyon
 rebuilt so it fits on one screen, asks for exactly one decision at a time,
 and doesn't look like a spreadsheet with a board bolted to it.
 
-[**Play it**](https://parcel-gilt-sigma.vercel.app) · [Why another one?](docs/01-research-thesis.md) · [Rules spec](docs/04-rules-spec.md) · [Design docs](docs/) · [Prototype](prototype/)
+[**Play it**](https://parcel-game.vercel.app) · [Why another one?](docs/01-research-thesis.md) · [Rules spec](docs/04-rules-spec.md) · [Design docs](docs/) · [Prototype](prototype/)
 
 `TypeScript` · `Vanilla DOM` · `Vite` · `0 runtime dependencies` · `160 tests` · `MIT`
 
@@ -18,7 +18,7 @@ and doesn't look like a spreadsheet with a board bolted to it.
 
 ## Live
 
-**https://parcel-gilt-sigma.vercel.app** — the current build, deployed from `main`.
+**https://parcel-game.vercel.app** — the current build, deployed from `main`.
 
 There is no server, no account and no database: the whole game runs in your tab. Open it on a
 phone, hit **Play**, and you are rolling in about two seconds.
