@@ -569,6 +569,23 @@ context and retry.
 
 ---
 
+## 14b. What the *second* screenshot round taught us
+
+After the table above was fixed, the game genuinely worked — and three more defects were still visible.
+These are worse in kind than the first five: the first five were things that never ran, these are things
+that ran and produced *confidently wrong pixels*. Both traps are worth remembering.
+
+| Symptom on screen | Actual cause | Fix |
+| --- | --- | --- |
+| The two dice drifted to opposite corners of the tray instead of resting as a pair | the landing transforms were written in `cqw`. Inside the board that unit resolves against the **board container** (880px), not the 340px tray the dice live in, so a simulated `17cqw` became ~150px | `unit()` measures the actual die (fallback 42px) and the physics is expressed in **die-diameters**, not container units. Rest is a symmetric `±0.62` slot |
+| Left and right column names clipped to "CANAL L…" | `.tile.owned` drew its ownership edge with an **inset `box-shadow`**, which shrinks the content box on *both* sides — a 30px-wide side tile lost ~6px of text width | ownership is an `outline` with `outline-offset: -2px` (paints outside the content box), and side-column names, prices and taglines are set `writing-mode: vertical-rl` (left column rotated 180°) |
+| The settlement card said "$0" and vanished in about a quarter of a second | `PURCHASE` / `AUCTION_WON` carry the *deed*, not the price — the amount is on the sibling `CASH` event, so the card had nothing to print; and the dwell was a fixed short constant | purchase/auction copy reads the sibling `CASH` amount; dwell is **adaptive** — `950 + 14 per character`, capped at 1600ms, halved when the same title repeats back to back (so a run of salary cards does not drone) |
+
+Rendering a `$0` is worse than rendering no number at all. Where an event is a *bundle* (deed + money +
+position), the presenter reads the whole bundle, not the event that happens to carry the title.
+
+---
+
 ## 15. Empty, loading, error and edge states (copy + behaviour)
 
 | State | What the user sees |
