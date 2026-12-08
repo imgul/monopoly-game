@@ -25,7 +25,7 @@ export interface BoardView {
    * caller can reveal the landing consequence afterwards. A no-op when the path is empty or the user
    * asked for reduced motion.
    */
-  walk(seatId: PlayerId, path: TileIndex[], to: TileIndex): Promise<void>;
+  walk(seatId: PlayerId, path: TileIndex[], to: TileIndex, totalMs?: number): Promise<void>;
   /** pulse the tile that was just landed on, so the eye can find it after the camera moves */
   land(idx: TileIndex): void;
   /** the token element for a seat, so the caller can measure or animate it */
@@ -281,12 +281,12 @@ export function createBoardView(board: Board): BoardView {
 
   // ---- travel ---------------------------------------------------------------------------------
 
-  const walk = async (seatId: PlayerId, path: TileIndex[], to: TileIndex): Promise<void> => {
+  const walk = async (seatId: PlayerId, path: TileIndex[], to: TileIndex, totalMs = 0): Promise<void> => {
     const source = tokensBySeat.get(seatId);
     if (!source || path.length === 0) return;
     const seat = [...tokensBySeat.keys()].indexOf(seatId);
     const size = Math.max(8, source.getBoundingClientRect().width);
-    await flyToken(el, source, path, seatColor(seat < 0 ? 0 : seat), size);
+    await flyToken(el, source, path, seatColor(seat < 0 ? 0 : seat), size, totalMs);
     landPulse(el, to);
   };
 
@@ -322,16 +322,29 @@ function centreOf(board: HTMLElement, idx: TileIndex): { x: number; y: number } 
   return { x: t.left - b.left + t.width / 2, y: t.top - b.top + t.height / 2 };
 }
 
-function flyToken(host: HTMLElement, source: HTMLElement, path: TileIndex[], hue: string, size: number): Promise<void> {
+function flyToken(
+  host: HTMLElement,
+  source: HTMLElement,
+  path: TileIndex[],
+  hue: string,
+  size: number,
+  /** total travel time; 0 means "time it by distance" */
+  totalMs = 0,
+): Promise<void> {
   const start = source.getBoundingClientRect();
   const ghost = source.cloneNode(true) as HTMLElement;
   ghost.classList.add('token-ghost');
   ghost.style.width = `${size}px`;
   ghost.style.height = `${size}px`;
   // Near the viewport width so hop times stay sensible; 0.6 s per hop with the 130 ms cap.
-  ghost.style.transitionDuration = prefersReducedMotion()
-    ? '0ms'
-    : `${Math.round(Math.max(60, Math.min(130, 900 / Math.max(1, path.length))))}ms`;
+  // A caller-supplied duration lets the turn keep an even tempo: a 12 gets a long walk, a 2 a short
+  // one, and the engine of the turn is the sum of dice + walk (docs/07 §12.1).
+  const hopMs = prefersReducedMotion()
+    ? 0
+    : totalMs > 0
+      ? Math.max(28, Math.min(220, totalMs / Math.max(1, path.length)))
+      : Math.max(60, Math.min(130, 900 / Math.max(1, path.length)));
+  ghost.style.transitionDuration = `${Math.round(hopMs)}ms`;
   ghost.style.background = hue;
   // Fixed, not absolute: the ghost is laid out against the viewport (see .token-ghost), so the board
   // being scaled by the camera cannot scale it too, and page scroll cannot drag it out of place.

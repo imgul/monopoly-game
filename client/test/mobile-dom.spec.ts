@@ -8,7 +8,9 @@
 
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { createDiceView, haptic } from '../src/ui/dice.ts';
+import { createDiceView, settleTime } from '../src/ui/dice.ts';
+import { coins, confetti, flash, floatText, haptic, shake } from '../src/ui/effects.ts';
+import { play, playDice, setSoundEnabled, soundEnabled, unlockAudio } from '../src/ui/sound.ts';
 import { createCamera } from '../src/ui/camera.ts';
 import { createDockView } from '../src/ui/dock-view.ts';
 import { createBoardView } from '../src/ui/board-view.ts';
@@ -35,29 +37,39 @@ function fresh(): GameState {
 
 beforeEach(() => {
   document.body.innerHTML = '';
-  vi.stubGlobal('requestAnimationFrame', (fn: FrameRequestCallback) => {
-    fn(0);
-    return 0;
-  });
+  /**
+   * A synchronous `requestAnimationFrame` runs the dice' simulation loop recursively and blows the
+   * stack, so this one defers to a macrotask instead. Tests that want the animated path to finish can
+   * then advance fake timers; tests that want the instant path get it from the missing layout.
+   */
+  vi.stubGlobal('requestAnimationFrame', (fn: FrameRequestCallback) => window.setTimeout(() => fn(performance.now()), 16) as unknown as number);
+  vi.stubGlobal('cancelAnimationFrame', (id: number) => window.clearTimeout(id));
 });
 
-describe('dice', () => {
-  it('draws real pips: the right number of them, laid out like a die', () => {
+describe('3D dice', () => {
+  it('builds a real cube: six faces, each with the right pip count', () => {
     const dice = createDiceView();
-    for (const [a, b] of [
-      [1, 6],
-      [3, 4],
-      [5, 2],
-    ] as const) {
-      dice.show([a, b]);
-      const faces = dice.el.querySelectorAll('.die');
-      expect(faces).toHaveLength(2);
-      expect(faces[0]!.querySelectorAll('i')).toHaveLength(a);
-      expect(faces[1]!.querySelectorAll('i')).toHaveLength(b);
-    }
+    dice.show([6, 2]);
+    const cubes = dice.el.querySelectorAll('.die-3d');
+    expect(cubes).toHaveLength(2);
+
+    const faces = [...cubes[0]!.querySelectorAll('.die-face')];
+    expect(faces).toHaveLength(6);
+    // Every face of a die carries a distinct value: 1..6, one each.
+    const pipCounts = faces.map((f) => f.querySelectorAll('i').length).sort((a, b) => a - b);
+    expect(pipCounts).toEqual([1, 2, 3, 4, 5, 6]);
   });
 
-  it('marks doubles, because doubles mean another roll', () => {
+  it('turns the requested value towards the viewer', () => {
+    const dice = createDiceView();
+    dice.show([3, 5]);
+    const inners = [...dice.el.querySelectorAll('.die-cube')] as HTMLElement[];
+    // 3 is the top face, 5 the left face: the settle rotation must differ per value.
+    expect(inners[0]!.style.transform).toContain('rotateX(-90deg)');
+    expect(inners[1]!.style.transform).toContain('rotateY(90deg)');
+  });
+
+  it('marks doubles and stays quiet otherwise', () => {
     const dice = createDiceView();
     dice.show([4, 4]);
     expect(dice.el.classList.contains('doubles')).toBe(true);
@@ -77,16 +89,25 @@ describe('dice', () => {
     expect(dice.el.children).toHaveLength(0);
   });
 
-  it('settles on the numbers the engine gave it, never on a random face', async () => {
+  it('resolves immediately without layout, and always shows the engine\'s numbers', async () => {
+    const dice = createDiceView();
+    // jsdom / reduced motion path: no frames, no throw, faces still correct.
+    await dice.roll([6, 2]);
+    const cubes = dice.el.querySelectorAll('.die-3d');
+    expect(cubes).toHaveLength(2);
+    expect(cubes[0]!.getAttribute('aria-label')).toBe('6');
+    expect(cubes[1]!.getAttribute('aria-label')).toBe('2');
+    vi.useRealTimers();
+  });
+
+  it('calls onSettle exactly once, whatever the physics does', async () => {
     vi.useFakeTimers();
     const dice = createDiceView();
-    const settled = dice.roll([6, 2]);
-    await vi.advanceTimersByTimeAsync(600);
-    await settled;
-    const faces = [...dice.el.querySelectorAll('.die')];
-    expect(faces[0]!.querySelectorAll('i')).toHaveLength(6);
-    expect(faces[1]!.querySelectorAll('i')).toHaveLength(2);
-    expect(dice.el.classList.contains('is-tumbling')).toBe(false);
+    let settled = 0;
+    const done = dice.roll([3, 4], { onSettle: () => settled++ });
+    await vi.advanceTimersByTimeAsync(3000);
+    await done;
+    expect(settled).toBe(1);
     vi.useRealTimers();
   });
 
@@ -94,11 +115,69 @@ describe('dice', () => {
     const dice = createDiceView();
     expect(dice.el.getAttribute('aria-hidden')).toBe('true');
   });
+});
 
-  it('haptics never throw, even where vibration is unavailable', () => {
-    expect(() => haptic()).not.toThrow();
-    vi.stubGlobal('navigator', {});
-    expect(() => haptic([10, 30])).not.toThrow();
+describe('timing inversion (the Monopoly Go lesson)', () => {
+  it('gives a low roll a long settle and a short walk', () => {
+    const two = settleTime(2);
+    const twelve = settleTime(12);
+    expect(two.settle).toBeGreaterThan(twelve.settle);
+    expect(two.walk).toBeLessThan(twelve.walk);
+  });
+
+  it('keeps the total turn length roughly constant', () => {
+    const totals = [2, 4, 6, 8, 10, 12].map((n) => settleTime(n).settle + settleTime(n).walk);
+    const spread = Math.max(...totals) - Math.min(...totals);
+    // Not identical — a 2 should feel a touch shorter — but within a beat of each other.
+    expect(spread).toBeLessThan(360);
+  });
+
+  it('teeters only on the lowest rolls', () => {
+    expect(settleTime(2).teeter).toBe(true);
+    expect(settleTime(4).teeter).toBe(true);
+    expect(settleTime(6).teeter).toBe(false);
+    expect(settleTime(12).teeter).toBe(false);
+  });
+
+  it('clamps nonsense input rather than producing a negative duration', () => {
+    expect(settleTime(0).settle).toBe(settleTime(2).settle);
+    expect(settleTime(99).settle).toBe(settleTime(12).settle);
+    expect(settleTime(-5).walk).toBeGreaterThan(0);
+  });
+});
+
+describe('effects never break a turn', () => {
+  it('every effect is a no-op without layout, and none of them throw', () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    expect(() => confetti({ x: 10, y: 10 })).not.toThrow();
+    expect(() => coins(host, host)).not.toThrow();
+    expect(() => shake(host)).not.toThrow();
+    expect(() => flash(host)).not.toThrow();
+    expect(() => floatText(host, host, '+$100', 'pos')).not.toThrow();
+    expect(() => haptic([10, 20])).not.toThrow();
+  });
+});
+
+describe('sound', () => {
+  it('is on by default, remembers a choice, and survives a missing Web Audio', () => {
+    expect(soundEnabled()).toBe(true);
+    setSoundEnabled(false);
+    expect(soundEnabled()).toBe(false);
+    expect(localStorage.getItem('parcel.sound')).toBe('off');
+    setSoundEnabled(true);
+    expect(soundEnabled()).toBe(true);
+
+    // jsdom has no AudioContext: unlocking must fail quietly, and play() must do nothing.
+    expect(() => unlockAudio()).not.toThrow();
+    expect(() => play('dice')).not.toThrow();
+    expect(() => playDice(300)).not.toThrow();
+  });
+
+  it('says nothing when muted', () => {
+    setSoundEnabled(false);
+    expect(() => play('win')).not.toThrow();
+    setSoundEnabled(true);
   });
 });
 

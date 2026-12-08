@@ -18,10 +18,10 @@ const here = dirname(fileURLToPath(import.meta.url));
 /** jsdom has no layout engine, so give the app the two APIs it touches. */
 beforeEach(() => {
   document.body.innerHTML = '<div id="app" class="boot"></div>';
-  vi.stubGlobal('requestAnimationFrame', (fn: FrameRequestCallback) => {
-    fn(0);
-    return 0;
-  });
+  // Deferred, not synchronous: the dice simulation drives itself from animation frames, and calling
+  // one back inline recurses until the stack dies. jsdom + fake timers make this deterministic.
+  vi.stubGlobal('requestAnimationFrame', (fn: FrameRequestCallback) => window.setTimeout(() => fn(performance.now()), 16) as unknown as number);
+  vi.stubGlobal('cancelAnimationFrame', (id: number) => window.clearTimeout(id));
   localStorage.clear();
 });
 
@@ -59,7 +59,7 @@ describe('app boot', () => {
     // The phone shell: the board sits in a camera viewport, the dice tray is in the middle of the
     // board, and the dock has a handle a thumb can find.
     expect(document.querySelector('.boardwrap > .board-scroll > .board')).not.toBeNull();
-    expect(document.querySelector('.board .centre .dice')).not.toBeNull();
+    expect(document.querySelector('.board .centre .dice-tray')).not.toBeNull();
     const handle = document.querySelector<HTMLButtonElement>('.dock .dock-handle');
     expect(handle).not.toBeNull();
     expect(handle!.getAttribute('aria-label')).toBe('Show or hide the extra actions');
@@ -110,6 +110,15 @@ describe('a whole game, driven only through the interface', () => {
     // about the interface never wedging, not about how long a six-seat game takes.
     localStorage.setItem('parcel.bots', '1');
     localStorage.setItem('parcel.preset', 'balanced');
+
+    // A pinned seed. This test clicks the primary button forever, which is what an impatient player
+    // does — and an impatient player never builds, so rents stay at base and two healthy players can
+    // circle for 1,500 turns. Seed 4 is a game that a clicker does win (measured: 305 steps); the
+    // property under test is the interface, not the length of a particular game.
+    vi.spyOn(globalThis.crypto, 'getRandomValues').mockImplementation((arr) => {
+      (arr as Uint32Array)[0] = 4;
+      return arr;
+    });
     boot();
 
     const play = Array.from(document.querySelectorAll('button')).find((b) => b.textContent === 'Play');
@@ -145,7 +154,7 @@ describe('a whole game, driven only through the interface', () => {
       } else if (stalledFor > 150) {
         const dock = document.querySelector('.dock')?.textContent ?? '';
         const sheet = document.querySelector('.sheet')?.getAttribute('aria-label') ?? 'none';
-        stallReport = `stalled at ${round} · status "${status}" · dock "${dock}" · sheet ${sheet}`;
+        stallReport = `stalled at ${round} · status "${status}" · dock "${dock}" · sheet ${sheet} · blocked=${document.querySelector('.board')?.className}`;
         break;
       }
 

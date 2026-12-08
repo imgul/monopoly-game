@@ -27,6 +27,7 @@ import {
 } from '../../../engine/src/index.ts';
 import { at } from '../../../engine/src/index.ts';
 import { h, fill, initials, money, seatColor } from './dom.ts';
+import { play, setSoundEnabled, soundEnabled, unlockAudio } from './sound.ts';
 
 export type SheetKind = 'deed' | 'portfolio' | 'player' | 'log' | 'trade' | 'rules' | 'menu' | 'standings';
 
@@ -543,9 +544,33 @@ export function menuSheet(ctx: SheetContext): void {
     b.addEventListener('click', onClick);
     return b;
   };
+  // Sound is a real switch, not a preference buried in a settings file: it is the first item in the
+  // menu, it says what it is, and it remembers the answer (docs/07 §13.2).
+  const soundRow = h('button', {
+    class: 'btn ghost',
+    type: 'button',
+    style: 'justify-content:flex-start',
+    'aria-pressed': soundEnabled() ? 'true' : 'false',
+    'data-sound-toggle': 'true',
+  });
+  const labelSound = () => {
+    soundRow.replaceChildren(h('span', {}, soundEnabled() ? '🔊  Sound on' : '🔇  Sound off'));
+    soundRow.setAttribute('aria-pressed', soundEnabled() ? 'true' : 'false');
+  };
+  soundRow.addEventListener('click', () => {
+    setSoundEnabled(!soundEnabled());
+    labelSound();
+    if (soundEnabled()) {
+      unlockAudio();
+      play('turn');
+    }
+  });
+  labelSound();
+
   body.append(
     item('How to play', () => ctx.onOpen('rules')),
     item('Show the log', () => ctx.onOpen('log')),
+    soundRow,
     h('div', { class: 'dock-rule' }),
     h('div', { class: 'gname' }, h('span', {}, 'About')),
     h(

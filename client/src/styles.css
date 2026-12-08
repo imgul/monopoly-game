@@ -495,104 +495,289 @@ input:focus-visible {
   color: var(--ink);
   font-family: var(--mono);
 }
-/* ---------------------------------------------------------------- dice (docs/07 §12.1) */
+/* ------------------------------------------------- 3D dice & effects (docs/07 §12.1, §12.7) */
 
-.dice {
+/*
+ * The tray is the dice's own little stage. `perspective` lives here, not on the board, so a camera
+ * transform on the board cannot flatten the dice.
+ */
+.dice-tray {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: clamp(6px, 1.2cqw, 10px);
-  min-height: clamp(28px, 7cqw, 56px);
+  gap: clamp(10px, 2.4cqw, 22px);
+  width: clamp(120px, 34cqw, 250px);
+  height: clamp(62px, 16cqw, 110px);
+  perspective: 620px;
+  perspective-origin: 50% 30%;
   transition: opacity var(--motion-base) ease;
 }
-.dice:not(.has-roll) {
+.dice-tray:not(.has-roll):not(.throws) {
   opacity: 0;
 }
-.die {
-  width: clamp(26px, 7cqw, 54px);
-  height: clamp(26px, 7cqw, 54px);
+
+.die-3d {
+  --half: clamp(15px, 4.1cqw, 30px);
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: calc(var(--half) * 2);
+  height: calc(var(--half) * 2);
+  margin-left: calc(var(--half) * -1);
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+/* the shadow that sells the height: a soft ellipse that shrinks as the die rises */
+.die-3d::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -34%;
+  width: 90%;
+  height: 22%;
+  transform: translateX(-50%) rotateX(90deg);
+  border-radius: 50%;
+  background: radial-gradient(50% 50%, rgb(0 0 0 / 0.34), transparent 70%);
+  filter: blur(1px);
+}
+
+.die-cube {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+.die-face {
+  position: absolute;
+  inset: 0;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   grid-template-rows: repeat(3, 1fr);
-  padding: 14%;
-  gap: 4%;
-  border-radius: clamp(5px, 1.4cqw, 11px);
-  background: linear-gradient(160deg, #f7f9fc, #d9e0ea);
+  padding: 13%;
+  gap: 5%;
+  border-radius: clamp(4px, 1.1cqw, 7px);
+  background:
+    radial-gradient(120% 120% at 30% 20%, #fdfefe 0%, #eef2f7 45%, #cdd6e2 100%);
   box-shadow:
-    inset 0 0 0 1px rgb(0 0 0 / 0.12),
-    0 2px 6px rgb(0 0 0 / 0.35);
-  transition: transform var(--motion-base) ease;
+    inset 0 0 0 1px rgb(30 40 55 / 0.18),
+    inset 0 2px 3px rgb(255 255 255 / 0.9),
+    inset 0 -3px 6px rgb(20 30 45 / 0.18);
+  backface-visibility: hidden;
 }
-.die i {
+/* Each face sits on one side of the cube. Offsets are half the die's size. */
+.die-front {
+  transform: translateZ(var(--half));
+}
+.die-back {
+  transform: rotateY(180deg) translateZ(var(--half));
+}
+.die-right {
+  transform: rotateY(90deg) translateZ(var(--half));
+}
+.die-left {
+  transform: rotateY(-90deg) translateZ(var(--half));
+}
+.die-top {
+  transform: rotateX(90deg) translateZ(var(--half));
+}
+.die-bottom {
+  transform: rotateX(-90deg) translateZ(var(--half));
+}
+
+/* pips: glossy, inset into the face */
+.die-face i {
   border-radius: 50%;
-  background: #10141a;
-  box-shadow: inset 0 1px 1px rgb(255 255 255 / 0.25);
+  background: radial-gradient(60% 60% at 35% 30%, #3b4657, #10141a 70%);
+  box-shadow:
+    inset 0 1px 2px rgb(0 0 0 / 0.6),
+    0 0 0 0.5px rgb(255 255 255 / 0.25);
 }
-.dice.is-tumbling .die {
-  animation: die-tumble 140ms linear infinite;
+
+.dice-tray.doubles .die-face {
+  box-shadow:
+    inset 0 0 0 2px color-mix(in oklab, var(--accent) 75%, transparent),
+    inset 0 2px 3px rgb(255 255 255 / 0.9),
+    0 0 14px color-mix(in oklab, var(--accent) 45%, transparent);
 }
-.dice.is-tumbling .die:last-of-type {
-  animation-delay: 70ms;
+.dice-tray.landed .die-cube {
+  animation: die-bounce 300ms cubic-bezier(0.2, 1.5, 0.4, 1);
 }
-@keyframes die-tumble {
+@keyframes die-bounce {
   0% {
-    transform: translateY(0) rotate(-8deg);
+    scale: 1;
   }
-  50% {
-    transform: translateY(-22%) rotate(7deg);
+  45% {
+    scale: 1.12;
   }
   100% {
-    transform: translateY(0) rotate(-8deg);
+    scale: 1;
   }
 }
-.dice.doubles .die {
-  box-shadow:
-    inset 0 0 0 1px rgb(0 0 0 / 0.12),
-    0 0 0 2px var(--accent),
-    0 2px 10px rgb(0 0 0 / 0.4);
-}
+
 .dice-flag {
+  position: absolute;
+  left: 50%;
+  bottom: -2px;
+  transform: translateX(-50%);
   font: 700 clamp(8px, 1.5cqw, 11px) / 1 var(--mono);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--accent);
-  border: 1px solid color-mix(in oklab, var(--accent) 50%, transparent);
+  background: color-mix(in oklab, var(--accent) 14%, var(--surface));
+  border: 1px solid color-mix(in oklab, var(--accent) 45%, transparent);
   border-radius: 999px;
   padding: 3px 7px;
+  white-space: nowrap;
 }
 
-/* a tile that has just been landed on gets one rim of light, then settles */
-.tile.just-landed {
-  animation: tile-land 700ms ease-out;
-  z-index: 4;
+/* ---------------------------------------------------------------- effects layer */
+
+.fx-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 80;
 }
-@keyframes tile-land {
+
+.fx-confetti {
+  position: absolute;
+  width: 7px;
+  height: 10px;
+  border-radius: 1px;
+  animation: fx-confetti 1100ms cubic-bezier(0.15, 0.6, 0.3, 1) forwards;
+}
+@keyframes fx-confetti {
   0% {
-    box-shadow:
-      0 0 0 2px var(--accent),
-      0 0 22px 6px color-mix(in oklab, var(--accent) 55%, transparent);
+    opacity: 1;
+    transform: translate(0, 0) rotate(0deg) scale(1);
   }
   100% {
-    box-shadow: 0 0 0 0 transparent;
+    opacity: 0;
+    transform: translate(var(--dx), calc(var(--dy) + 220px)) rotate(var(--rot)) scale(0.85);
   }
 }
 
-/* the travelling copy of a token: it is not a child of any tile, so it can cross the board */
-.board {
-  position: relative;
+.fx-coin {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0 -8px;
+  border-radius: 50%;
+  font: 700 10px/1 var(--mono);
+  color: #3b2a00;
+  background: radial-gradient(60% 60% at 35% 30%, #ffe89a, #e8b74a 70%);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.4), inset 0 0 0 1px rgb(120 80 0 / 0.35);
+  animation: fx-coin 760ms cubic-bezier(0.3, 0.1, 0.2, 1) forwards;
 }
-.token-ghost {
-  /* fixed, so the board's camera transform cannot scale it and page scroll cannot move it */
+.fx-coin.gain {
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.4), 0 0 10px rgb(255 220 120 / 0.6);
+}
+@keyframes fx-coin {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.5);
+  }
+  15% {
+    opacity: 1;
+    transform: translate(calc(var(--dx) * 0.1), var(--lift)) scale(1.1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--dx), var(--dy)) scale(0.7);
+  }
+}
+
+.fx-shake {
+  animation: fx-shake 420ms ease-out;
+}
+.fx-shake-hard {
+  animation: fx-shake-hard 480ms ease-out;
+}
+@keyframes fx-shake {
+  10%,
+  90% {
+    transform: translateX(-1px);
+  }
+  30%,
+  70% {
+    transform: translateX(2px);
+  }
+  50% {
+    transform: translateX(-2px);
+  }
+}
+@keyframes fx-shake-hard {
+  10%,
+  90% {
+    transform: translate(-2px, 1px);
+  }
+  30%,
+  70% {
+    transform: translate(4px, -2px);
+  }
+  50% {
+    transform: translate(-5px, 2px);
+  }
+}
+
+.fx-float {
   position: fixed;
-  z-index: 60;
+  transform: translate(-50%, -50%);
+  font: 700 15px/1 var(--mono);
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: color-mix(in oklab, var(--surface) 80%, transparent);
+  border: 1px solid var(--line);
+  animation: fx-float 950ms ease-out forwards;
   pointer-events: none;
-  outline: 1px solid rgb(255 255 255 / 0.7);
-  box-shadow: 0 3px 10px rgb(0 0 0 / 0.55);
-  transition: transform cubic-bezier(0.34, 1.3, 0.64, 1);
-  will-change: transform;
+  z-index: 81;
 }
-.token-ghost.over {
-  transform: scale(1.25);
+.fx-float.pos {
+  color: var(--pos);
+}
+.fx-float.neg {
+  color: var(--neg);
+}
+@keyframes fx-float {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.8);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(-50%, -80%) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -190%) scale(1);
+  }
+}
+
+.fx-flash {
+  position: absolute;
+  inset: -20%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--accent) 40%, transparent), transparent 70%);
+  animation: fx-flash 620ms ease-out forwards;
+  pointer-events: none;
+}
+@keyframes fx-flash {
+  0% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.3);
+  }
 }
 
 .centre .hint {
@@ -1249,6 +1434,149 @@ input:focus-visible {
   border-color: color-mix(in oklab, var(--warn) 55%, var(--line));
 }
 
+/* =============================================== the printed-board look (docs/07 §12.8) */
+
+/*
+ * The reference art for this game is a *printed* board: a pale green field, tiles that read as cards
+ * with a coloured bar across the top, black hairline rules, and prices in a serif-ish roman rather than
+ * a UI grotesque. That is a different visual language from a dark dashboard, and the whole board has to
+ * commit to it or it looks like a spreadsheet with a border.
+ *
+ * These rules are scoped to the board, the centre panel and the tile faces. The dock, the sheets and
+ * the top bar stay the app's own surfaces: the interface is deliberately *not* a board game, only the
+ * board is.
+ */
+.board {
+  --board-field: #d7e4d2;
+  --board-field-edge: #c3d4bd;
+  --board-rule: #23281f;
+  --board-paper: #fbfaf4;
+  background:
+    radial-gradient(140% 120% at 50% 0%, #e3ecdf 0%, var(--board-field) 55%, var(--board-field-edge) 100%);
+  border: 2px solid var(--board-rule);
+  border-radius: 4px;
+  padding: 3px;
+  gap: 2px;
+}
+
+.tile {
+  background: var(--board-paper);
+  border: 1px solid rgb(35 40 31 / 0.55);
+  border-radius: 2px;
+  color: #19201a;
+}
+
+/* The band is the tile's card header: full width, flush with the edges, hard-edged. */
+.tile .band {
+  background: var(--band, #b9c4b4);
+  border-bottom: 1px solid rgb(35 40 31 / 0.5);
+}
+.tile[data-side='bottom'] .band {
+  inset: 0 0 auto 0;
+  height: 15px;
+  border-bottom: 1px solid rgb(35 40 31 / 0.5);
+  border-top: 0;
+}
+.tile[data-side='top'] .band {
+  inset: auto 0 0 0;
+  height: 15px;
+  border-top: 1px solid rgb(35 40 31 / 0.5);
+  border-bottom: 0;
+}
+.tile[data-side='left'] .band {
+  inset: 0 0 0 auto;
+  width: 15px;
+  border-left: 1px solid rgb(35 40 31 / 0.5);
+  border-bottom: 0;
+}
+.tile[data-side='right'] .band {
+  inset: 0 auto 0 0;
+  width: 15px;
+  border-right: 1px solid rgb(35 40 31 / 0.5);
+  border-bottom: 0;
+}
+.tile[data-side='bottom'] .label {
+  padding-top: 17px;
+}
+.tile[data-side='top'] .label {
+  padding-bottom: 17px;
+}
+.tile[data-side='left'] .label {
+  padding-right: 17px;
+}
+.tile[data-side='right'] .label {
+  padding-left: 17px;
+}
+
+.tile .name {
+  font-family: var(--font);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+  color: #1b2419;
+  font-size: clamp(6px, 1.12cqw, 11px);
+  line-height: 1.05;
+}
+.tile .price {
+  font-family: var(--mono);
+  font-weight: 600;
+  color: #2c3527;
+}
+.tile .tagline {
+  color: #4a5442;
+}
+
+/* corners: the reference board gives them their own little vignettes, so give them weight */
+.tile.corner {
+  background: linear-gradient(160deg, #eef1e6, #dfe6d6);
+}
+.tile.corner .name {
+  letter-spacing: 0.04em;
+  font-size: clamp(7px, 1.25cqw, 13px);
+}
+.tile.corner .icon {
+  color: #2b3526;
+}
+
+/* ownership: keep the information, lose the neon. A printed board shows a small pennant or a mark. */
+.tile.owned {
+  border-color: var(--owner);
+  box-shadow: inset 0 0 0 2px var(--owner);
+}
+.tile .ownerchip {
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.25);
+}
+
+/* the centre panel is the board's own paper, with the town crest and the dice on it */
+.centre {
+  background:
+    radial-gradient(120% 100% at 50% 0%, #e8eee1 0%, #dde6d6 70%);
+  border: 1px solid rgb(35 40 31 / 0.35);
+  border-radius: 3px;
+  color: #2a3326;
+}
+.centre .brand {
+  color: #1e2a1c;
+  font-weight: 800;
+  letter-spacing: 0.22em;
+  text-shadow: 0 1px 0 rgb(255 255 255 / 0.6);
+}
+.centre .round,
+.centre .hint,
+.centre .need {
+  color: #4d5a46;
+}
+.centre .decks b {
+  color: #35402e;
+}
+
+/*
+ * The printed board is a light object. In a dark interface it is the brightest thing on screen, which
+ * is exactly right — but the tile text must then stay dark regardless of the user's colour scheme, so
+ * every colour inside the board is stated explicitly above rather than inherited from the tokens.
+ */
+
 /* ============================================== the board viewport & camera */
 
 /*
@@ -1341,23 +1669,32 @@ input:focus-visible {
   }
   .tile[data-side='bottom'] .band,
   .tile[data-side='top'] .band {
-    height: 12px;
+    height: 10px;
   }
   .tile[data-side='left'] .band,
   .tile[data-side='right'] .band {
-    width: 12px;
+    width: 10px;
   }
   .tile[data-side='bottom'] .label {
-    padding-top: 13px;
+    padding-top: 11px;
   }
   .tile[data-side='top'] .label {
-    padding-bottom: 13px;
+    padding-bottom: 11px;
   }
   .tile[data-side='left'] .label {
-    padding-right: 13px;
+    padding-right: 11px;
   }
   .tile[data-side='right'] .label {
-    padding-left: 13px;
+    padding-left: 11px;
+  }
+  .tile {
+    border-width: 1px;
+    border-radius: 1px;
+  }
+  .board {
+    padding: 2px;
+    gap: 1px;
+    border-width: 2px;
   }
 
   /* corners are the only cells with room for an icon and two short lines */

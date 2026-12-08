@@ -194,7 +194,7 @@ export function dockModel({ board, state, you }: DockInput): DockModel {
   }
 
   // ---- a debt you owe --------------------------------------------------------------------------
-  if (state.phase === 'DEBT' && state.debt) {
+  if (state.phase === 'DEBT' && state.debt && you !== null && state.debt.debtor === you) {
     const debt = state.debt;
     const creditor = debt.creditor === 'bank' ? 'the bank' : nameOf(state, debt.creditor);
     const cash = me?.cash ?? 0;
@@ -287,7 +287,10 @@ export function dockModel({ board, state, you }: DockInput): DockModel {
   }
 
   // ---- your purchase decision ------------------------------------------------------------------
-  if (state.phase === 'PURCHASE' && state.pendingPurchase) {
+  // Only *your* purchase decision belongs in your dock. During a bot's purchase the human's legal
+  // actions are empty, and rendering this branch anyway offered them a "Concede" primary — the test
+  // that plays a whole game by clicking promptly conceded on the bot's behalf.
+  if (state.phase === 'PURCHASE' && state.pendingPurchase && you !== null && state.pendingPurchase.by === you) {
     const tile = state.pendingPurchase.tile;
     const space = board.spaces[tile];
     const price = space && 'price' in space ? space.price : 0;
@@ -309,6 +312,16 @@ export function dockModel({ board, state, you }: DockInput): DockModel {
         action: { t: 'DECLINE' },
         primary: !canBuy,
         key: 'a',
+      });
+    } else if (!canBuy) {
+      // The engine refuses both BUY (no cash) and DECLINE here, so the only legal action is CONCEDE —
+      // you are broke. Offering nothing would strand the turn; the honest move is the surrender.
+      actions.push({
+        id: 'concede',
+        label: 'Concede — you are broke',
+        action: { t: 'CONCEDE' },
+        primary: true,
+        danger: true,
       });
     }
     return {

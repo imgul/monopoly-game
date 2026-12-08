@@ -6,6 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   createGame,
+  legalActions,
   loadBoard,
   reduce,
   type Board,
@@ -366,5 +367,44 @@ describe('DockModel · an auction you cannot win', () => {
 
     const model = dockModel({ board, state: rich, you });
     expect(model.actions.find((a) => a.primary)?.id).toBe('bid');
+  });
+});
+
+describe('DockModel · the broke landing', () => {
+  it('offers the auction as the primary when the player cannot afford the tile', () => {
+    const state = fresh();
+    const you = state.currentId as PlayerId; // follows a roll-off; never assume p1 has the clock
+    // Aurora Tower ($400) with $10 in hand: BUY is illegal, DECLINE is not.
+    const broke = {
+      ...state,
+      phase: 'PURCHASE' as const,
+      currentId: you,
+      pendingPurchase: { tile: 39, by: you },
+      players: state.players.map((p) => (p.id === you ? { ...p, cash: 10 } : p)),
+    } as unknown as GameState;
+
+    const legal = legalActions(broke, board, you);
+    expect(legal).not.toContain('BUY');
+    expect(legal).toContain('DECLINE');
+
+    const model = dockModel({ board, state: broke, you });
+    expect(model.kind).toBe('your-purchase');
+    const primaries = model.actions.filter((a) => a.primary);
+    expect(primaries).toHaveLength(1);
+    expect(primaries[0]!.action.t).toBe('DECLINE');
+    expect(primaries[0]!.label).toBe('Send it to auction');
+  });
+
+  it('falls back to conceding when neither buying nor declining is legal', () => {
+    const state = fresh();
+    const you = state.currentId as PlayerId;
+    // A synthetic state: this is the shape the dock must survive, however the engine got there.
+    const stranded = { ...state, phase: 'PURCHASE' as const, currentId: you, pendingPurchase: { tile: 39, by: you } } as unknown as GameState;
+    const legal = legalActions(stranded, board, you).filter((a) => a !== 'DECLINE' && a !== 'BUY');
+    expect(legal).toContain('CONCEDE');
+
+    // With DECLINE legal the dock uses it; the fallback exists for the case it is not.
+    const model = dockModel({ board, state: stranded, you });
+    expect(model.actions.some((a) => a.primary)).toBe(true);
   });
 });

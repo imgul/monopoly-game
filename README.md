@@ -62,12 +62,20 @@ Other commands:
 bank's 32 houses and 12 hotels, mortgage with interest, debt and both kinds of bankruptcy — plus
 deterministic replay, an invariant check after every action, and bots to fill the empty seats.
 
-**On a phone** it is designed as a game you hold, not a small desktop: the dice tumble in the middle of
-the board and settle on the numbers the engine already chose, your token hops tile to tile along the
-path it actually travelled, and the board leans in on whatever just happened — capped so you never lose
-the map. The dock is a sheet with a grip you can push down to give the board more room. Turn on Reduce
-Motion and all of it becomes an instant state change. See
-[docs/07 §12](docs/07-ui-spec.md#12-the-phone-making-it-feel-like-a-game-you-hold).
+**On a phone** it is designed as a game you hold, not a small desktop: the dice are real 3D cubes
+thrown with simulated physics — and with the *timing inversion* Monopoly Go needed months to discover,
+where a 2 gets a long teetering settle and a 12 lands fast so the token can set off early. Your token
+hops tile to tile along the path it actually travelled, coins arc to the seat that earned them, the
+board leans in on whatever just happened (capped so you never lose the map), and it clicks, clatters
+and rings. The dock is a sheet with a grip you can push down to give the board more room.
+
+**Sound is synthesised, not shipped.** There is not a single audio file in this repository: every
+clatter, coin and chime is built from oscillators and noise at play time, so it costs a few kilobytes
+and no third-party assets. It is one tap to mute in the menu, and muting hides nothing — every cue has
+a visible equivalent. Turn on Reduce Motion and the whole layer becomes an instant state change.
+
+See [docs/07 §12](docs/07-ui-spec.md#12-the-phone-making-it-feel-like-a-game-you-hold) and
+[§13](docs/07-ui-spec.md#13-dice-sound-and-effects-the-game-feel-layer).
 
 **What is not:** online play. Everything runs in one browser tab; there is no server, no accounts and
 no persistence yet. The engine is a pure reducer precisely so that a networked layer can be added

@@ -463,7 +463,87 @@ primary. The visual result needs a real device, and the checks to run are in §1
 
 ---
 
-## 13. Empty, loading, error and edge states (copy + behaviour)
+## 13. Dice, sound and effects: the "game feel" layer
+
+The rule that governs this whole section, stated once: **every effect is decoration over a fact the
+engine already decided, and no effect may carry information that exists nowhere else.** Mute the game
+and switch on Reduce Motion and nothing is hidden — the log, the status line and the board carry
+everything. That is what lets the effects be lavish where they appear.
+
+### 13.1 The 3D dice
+
+Real geometry: a `preserve-3d` box with six faces, each carrying one pip layout, `perspective` set on
+the tray (never on the board, which the camera transforms). The throw is simulated rather than
+keyframed — launch impulse, gravity, a bounce coefficient, angular damping, and a settle threshold —
+because a keyframe looks like a keyframe.
+
+The settle is the interesting part. When the simulation runs out of energy the die *clicks* onto the
+nearest whole-turn orientation that shows its face: `rotateX(target + 360n)`, so it appears to have
+happened to stop there rather than snapping from an arbitrary angle. The faces are read from the
+engine; the animation never invents a result.
+
+**Timing inversion** (from Monopoly Go's design lead, who spent months on this): the *turn* should last
+roughly the same time whatever you roll. So `settleTime(total)` runs one way and `walkTime(total)` the
+other:
+
+| Roll | Dice settle | Token walk | Teeter |
+| --- | --- | --- | --- |
+| 2 | ~980 ms | ~370 ms | yes — it wobbles before giving up |
+| 6 | ~810 ms | ~600 ms | no |
+| 10 | ~640 ms | ~820 ms | no |
+| 12 | ~560 ms | ~930 ms | no |
+
+A low roll gets a long, doubting tumble because the token only has two tiles to walk; a high roll lands
+fast and the token sets off early, because there is a long way to go. The pair sums to ~1350 ms within
+a beat either way.
+
+### 13.2 Sound, synthesised
+
+There are **no audio files in this repository.** Every cue is built at play time from oscillators and
+one second of white noise — a scatter of filtered noise bursts for dice on cardboard, two triangle
+notes for money in, the same interval falling for money out, a papery high-pass snap for a deed. This
+is not puritanism: it is the only way a project with a "no third-party assets" constraint can have
+sound at all, and it keeps the whole kit at a few kilobytes instead of a megabyte of mp3.
+
+- **Nothing plays before a gesture.** The `AudioContext` is created on the first pointer or key event.
+- **A real switch, remembered.** Menu → `Sound on/off`, persisted in `localStorage`.
+- **Cues are chosen per event**, in engine order: `dice`, `hop`, `land`, `cash`, `pay`, `buy`, `build`,
+  `card`, `auction`, `pass`, `turn`, `win`, `error`.
+
+### 13.3 Effects, and where they are allowed
+
+| Moment | Effect | Why only there |
+| --- | --- | --- |
+| A roll | dice tumble, flash on a 10+ | the one thing every player watches |
+| Token travel | hop, camera follow, landing pulse | orientation: where am I now |
+| Money moving | coins arc tile → chip (or chip → tile), amount chip on the tile | the single most important number |
+| Buying, trading | small confetti over the seat | a thing changed hands |
+| Paying rent | a soft board shake, longer haptic | it should be felt, not just read |
+| Game over | 40-bit confetti burst, rising arpeggio, a three-part haptic | once a game |
+
+Effects are appended to a fixed-position layer and removed when done; nothing in the game state depends
+on one having run. `MAX_PARTICLES` is 40 and confetti is capped below that per burst — this game's
+audience found the commercial products too busy, so the restraint is the feature.
+
+Effects are **absolute no-ops** with `prefers-reduced-motion`, when the document has no layout (jsdom),
+or when Web Audio is missing. That is tested, not assumed.
+
+### 13.4 The board's visual language
+
+The board is a **printed object** and the interface is not. Tiles read as cards: a pale paper face, a
+saturated band across the header, black hairline rules, uppercase names, prices in a mono face. The
+field behind them is a pale green with a soft vignette, the centre panel is the same paper with the
+town name and the dice on it. The dock, the sheets and the top bar keep the app's own surfaces —
+a game board sitting inside a clean interface, rather than the whole screen pretending to be a box.
+
+Consequence worth naming: on a light board, the tile text must be dark **regardless of the user's
+colour scheme**, so every colour inside the board is stated explicitly rather than inherited from the
+dark-mode tokens. Ownership, mortgage and buildings are still encoded three ways (colour, shape, text)
+so the board survives colour blindness.
+
+---
+
+## 14. Empty, loading, error and edge states (copy + behaviour)
 
 | State | What the user sees |
 | --- | --- |
@@ -480,7 +560,7 @@ primary. The visual result needs a real device, and the checks to run are in §1
 
 ---
 
-## 14. Component inventory (the whole product)
+## 15. Component inventory (the whole product)
 
 `TopBar` · `Board` · `Tile` · `Token` · `CashChip` · `Dock` · `PrimaryAction` · `DeedStrip` · `BidStepper`
 · `TradeBuilder` · `TradeOffer` · `DebtPanel` · `Sheet` · `PlayersStrip` · `PlayerChip` · `LogDrawer`

@@ -26,7 +26,9 @@ import { dockModel, nameOf, shortcutFor } from './state/dock-model.ts';
 import { cameraTarget } from './state/focus.ts';
 import { createBoardView } from './ui/board-view.ts';
 import { createCamera, type BoardCamera } from './ui/camera.ts';
-import { createDiceView, haptic } from './ui/dice.ts';
+import { createDiceView, settleTime } from './ui/dice.ts';
+import { coins, confetti, flash, floatText, haptic, shake } from './ui/effects.ts';
+import { play, playDice, soundEnabled, unlockAudio } from './ui/sound.ts';
 import { createDockView } from './ui/dock-view.ts';
 import { cashChip, fill, h, initials, money, qs, seatColor } from './ui/dom.ts';
 import {
@@ -87,6 +89,8 @@ class App {
   private focusTile: TileIndex | null = null;
   /** resolves when the current move's theatre is over, so bots never act over an animation */
   private theatre: Promise<void> = Promise.resolve();
+  /** the walk for the move in flight, so the dice' early settle cannot start two */
+  private walked: Promise<void> | null = null;
 
   constructor(board: Board, session: Session) {
     this.board = board;
@@ -172,6 +176,15 @@ class App {
       else if (key === '?') this.openSheet('rules');
     });
 
+    // Browsers will not make a sound until the page has been touched. One listener, once.
+    const unlock = () => {
+      unlockAudio();
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+    };
+    window.addEventListener('pointerdown', unlock, { once: false });
+    window.addEventListener('keydown', unlock, { once: false });
+
     this.session.subscribe(() => this.render());
     this.render();
     this.dice?.show(this.session.state.roll);
@@ -228,6 +241,7 @@ class App {
         {
           class: `chip${state.currentId === p.id ? ' turn' : ''}${p.bankrupt ? ' out' : ''}${p.id === you ? ' you' : ''}`,
           type: 'button',
+          'data-seat': p.id,
           'aria-label': `${p.name}${p.id === you ? ', you' : ''}${p.bankrupt ? ', out of the game' : ''}: ${fmtMoney(p.cash)}`,
         },
         h('span', { class: 'swatch', style: `background:${seatColor(i)}` }, initials(p.name).slice(0, 1)),
@@ -287,30 +301,35 @@ class App {
   private afterMove(before: GameState, after: GameState, events: GameEvent[]): void {
     const rolled = events.find((e) => e.type === 'ROLL');
     // A fresh roll means the previous landing is no longer news.
-    if (rolled) this.focusTile = null;
+    if (rolled) {
+      this.focusTile = null;
+      this.walked = null;
+    }
     const moved = events.find((e) => e.type === 'MOVE');
     const landed = events.find((e) => e.type === 'LAND');
 
     const dice = after.roll;
     const actor = moved?.player ?? landed?.player ?? rolled?.player ?? null;
     const path = moved?.path ?? [];
+    const total = dice ? dice[0] + dice[1] : 0;
 
-    // A roll is the one moment worth a flourish: tumble the dice, walk the token, follow it with the
-    // camera. Everything else is a state change and renders immediately.
+    // A roll is the one moment that gets the full treatment: dice thrown, sound of two dice on
+    // cardboard, the token walking, the camera following it. Everything else is a state change with
+    // one cue, because the game is for people who found the commercial ones too busy.
     if (rolled && dice) {
-      this.theatre = (this.dice?.roll(dice) ?? Promise.resolve()).then(() => {
-        if (actor && path.length > 0) {
-          this.camera?.look(path[0] ?? null);
-          return this.boardView.walk(actor, path, moved?.tile ?? after.players.find((p) => p.id === actor)?.pos ?? 0);
-        }
+      const timing = settleTime(total);
+      const walkMs = timing.walk;
+      this.theatre = (this.dice?.roll(dice, {
+        // The token starts moving before the dice have stopped on a big roll, and waits on a small
+        // one: the Monopoly Go timing inversion, so every turn lasts about the same.
+        onSettle: () => {
+          playDice(timing.settle);
+          if (total >= 9) this.startWalk(actor, path, moved, after, walkMs, landed);
+        },
+      }) ?? Promise.resolve()).then(() => {
+        if (total < 9) return this.startWalk(actor, path, moved, after, walkMs, landed);
         return undefined;
       }).then(() => {
-        if (landed?.tile !== undefined) {
-          this.boardView.land(landed.tile);
-          this.focusTile = landed.tile;
-          this.camera?.look(landed.tile);
-          haptic(18);
-        }
         this.afterMoveChrome(before, after, events);
       });
     } else {
@@ -318,22 +337,149 @@ class App {
       this.afterMoveChrome(before, after, events);
     }
 
+    this.cueAll(events, actor);
     this.scheduleBots();
+  }
+
+  /**
+   * Walk the token and land it. Called either from the dice' settle callback (it has not finished
+   * animating yet) or after it — hence the guard, so a token is only walked once per move.
+   */
+  private startWalk(
+    actor: PlayerId | null,
+    path: TileIndex[],
+    moved: GameEvent | undefined,
+    after: GameState,
+    walkMs: number,
+    landed: GameEvent | undefined,
+  ): Promise<void> {
+    if (this.walked) return this.walked;
+    if (!actor || path.length === 0) {
+      this.walked = Promise.resolve();
+      return this.walked;
+    }
+    this.camera?.look(path[0] ?? null);
+    this.walked = this.boardView
+      .walk(actor, path, moved?.tile ?? after.players.find((p) => p.id === actor)?.pos ?? 0, walkMs)
+      .then(() => {
+        if (landed?.tile !== undefined) {
+          this.boardView.land(landed.tile);
+          this.focusTile = landed.tile;
+          this.camera?.look(landed.tile);
+          play('land');
+        }
+      });
+    return this.walked;
+  }
+
+  /** One cue per event, in the order the engine emitted them. Sound only: never information. */
+  private cueAll(events: GameEvent[], actor: PlayerId | null): void {
+    if (!soundEnabled()) return;
+    for (const e of events) {
+      switch (e.type) {
+        case 'ROLL':
+          break; // the dice own this one
+        case 'LAND':
+          break; // fired when the token arrives
+        case 'SALARY':
+          play('cash');
+          break;
+        case 'PURCHASE':
+          play('buy');
+          this.burst(actor, 'pos');
+          break;
+        case 'RENT':
+          play('pay');
+          if (actor) this.nudge(actor);
+          break;
+        case 'TAX':
+          play('pay');
+          break;
+        case 'CARD_DRAWN':
+          play('card');
+          break;
+        case 'BUILD':
+          play('build');
+          break;
+        case 'SELL':
+        case 'MORTGAGE':
+          play('pay');
+          break;
+        case 'BID':
+          play('auction');
+          break;
+        case 'PASS_AUCTION':
+        case 'DECLINED':
+          play('pass');
+          break;
+        case 'AUCTION_WON':
+          play('buy');
+          break;
+        case 'JAILED':
+          play('error');
+          break;
+        case 'DEBT_OPENED':
+          play('pay');
+          break;
+        case 'TRADE_ACCEPTED':
+          play('buy');
+          break;
+        default:
+          break;
+      }
+    }
+  }
+
+  /** A small confetti burst over a seat, for a purchase or a completed trade. */
+  private burst(id: PlayerId | null, tone: 'pos' | 'neg'): void {
+    if (!id) return;
+    const chip = this.playersEl.querySelector<HTMLElement>(`[data-seat="${id}"]`);
+    if (!chip) return;
+    const r = chip.getBoundingClientRect();
+    confetti({ x: r.left + r.width / 2, y: r.top + r.height / 2 }, { count: 14, spread: 1.6 });
+    floatText(this.boardView.el, chip, tone === 'pos' ? '+$' : '−$', tone);
+  }
+
+  /** Paying rent shakes the board a little. Enough to notice, not enough to be a tantrum. */
+  private nudge(id: PlayerId): void {
+    if (id !== this.session.activeViewer()) return;
+    shake(this.boardView.el, 'soft');
   }
 
   /** The parts that are not theatrical: the dice face, cash chips, the status line, the camera. */
   private afterMoveChrome(before: GameState, after: GameState, events: GameEvent[]): void {
     if (after.roll && after.roll !== before.roll) this.dice?.show(after.roll);
 
+    const bigRoll = after.roll ? after.roll[0] + after.roll[1] >= 10 : false;
+    if (bigRoll && this.dice) flash(this.dice.el);
+
     for (const p of after.players) {
       const prev = before.players.find((x) => x.id === p.id);
       if (!prev || prev.cash === p.cash) continue;
+      const delta = p.cash - prev.cash;
       const tileEl = this.boardView.el.querySelector<HTMLElement>(`.tile[data-idx="${p.pos}"]`);
-      if (tileEl) cashChip(tileEl, p.cash - prev.cash);
+      if (tileEl) {
+        cashChip(tileEl, delta);
+        // Money moving is the one thing worth showing twice: a chip on the tile for the amount, and
+        // coins flying to (or away from) the seat that gained or lost it.
+        const chip = this.playersEl.querySelector<HTMLElement>(`[data-seat="${p.id}"]`);
+        if (chip && Math.abs(delta) >= 20) {
+          if (delta > 0) coins(tileEl, chip, { gain: true, count: Math.min(12, 4 + Math.round(Math.abs(delta) / 80)) });
+          else coins(chip, tileEl, { count: Math.min(10, 3 + Math.round(Math.abs(delta) / 120)) });
+        }
+      }
     }
 
     const line = events.map((e) => e.text).filter(Boolean).at(-1);
     if (line) this.statusEl.textContent = line;
+
+    // Haptic punctuation on the two moments the player cares about most.
+    if (events.some((e) => e.type === 'RENT' || e.type === 'TAX')) haptic(22);
+    if (after.phase === 'GAME_OVER' && before.phase !== 'GAME_OVER') {
+      play('win');
+      confetti({ x: window.innerWidth / 2, y: window.innerHeight * 0.38 }, { count: 40, spread: 2.6 });
+      haptic([16, 60, 16, 60, 30]);
+    }
 
     this.updateCamera(after);
   }
