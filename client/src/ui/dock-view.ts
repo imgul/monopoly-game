@@ -16,6 +16,12 @@ export interface DockView {
   /** collapse to context + primary so the board can breathe (phones only; docs/07 §12.3) */
   setPeeking(peek: boolean): void;
   readonly peeking: boolean;
+  /**
+   * The story feed: what has happened, newest first. The dock was a mostly-empty column with one
+   * button at the bottom, which is a lot of screen for very little — this is what fills it, and it is
+   * also the answer to "I looked away and missed three turns".
+   */
+  setFeed(rows: { text: string; tone: string; who: string }[]): void;
 }
 
 export interface DockHandlers {
@@ -33,6 +39,10 @@ export function createDockView(): DockView {
    * The handle only exists for touch. It is a real button so it can be found and pressed without a
    * drag, which matters for anyone using a switch or a screen reader on a phone.
    */
+  // The panel above the controls: whose turn it is now, and what just happened.
+  const nowLine = h('div', { class: 'dock-now' });
+  const feedBox = h('ol', { class: 'dock-feed', 'aria-label': 'What just happened' });
+
   const handle = h('button', {
     class: 'dock-handle',
     type: 'button',
@@ -86,11 +96,22 @@ export function createDockView(): DockView {
     fill(actions, ...normal.slice(0, 1), ...extras, ...dangerBlock);
   }
 
-  fill(el, handle, head, actions);
+  const setFeed = (rows: { text: string; tone: string; who: string }[]) => {
+    fill(
+      feedBox,
+      ...rows.slice(0, 6).map((r) =>
+        h('li', { class: `feed-row ${r.tone}`, 'data-who': r.who }, h('span', {}, r.text)),
+      ),
+    );
+    nowLine.textContent = rows[0]?.text ?? '';
+  };
+
+  fill(el, handle, nowLine, head, feedBox, actions);
   return {
     el,
     render,
     setPeeking,
+    setFeed,
     get peeking() {
       return peek;
     },

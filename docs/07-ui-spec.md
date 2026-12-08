@@ -543,7 +543,33 @@ so the board survives colour blindness.
 
 ---
 
-## 14. Empty, loading, error and edge states (copy + behaviour)
+## 14. What the first real screenshots taught us
+
+The layer above was built and tested without ever being seen. When it was finally seen, five things
+were wrong — and every one of them was a *plumbing* bug, not a taste problem. Recording them because
+each has a test now.
+
+| Symptom on screen | Actual cause | Fix |
+| --- | --- | --- |
+| The dock is a tall empty column with one button stranded at the bottom | `.dock-actions { margin-top: auto }` on a flex column with nothing else in it | the panel now has a header, a **story feed** of what just happened, and the controls at the bottom |
+| A purchase showed no confetti and no number | `cueAll()` started with `if (!soundEnabled()) return;` — so **every visual effect was gated behind the audio switch**, and with no `AudioContext` (or a muted game) nothing visual ever fired | effects are no longer gated on sound; `play()` alone no-ops when muted |
+| The floating label read `undefined` | `PURCHASE` carries the deed, not the price; the amount lives on the sibling `CASH` event | the cue reads the `CASH` event's amount |
+| The dice were one small die, misaligned behind the town name | a typo'd hex colour in the pip gradient, `position: absolute` on dice inside a non-centred flex tray, and the tray inside a `gap` column above a 28px brand | tray is a centred flex row with its own `perspective`, dice are `relative` at rest and absolute only while thrown, and the centre is a flex column with the dice as the subject |
+| The token teleported | it did move — as a 9–17px dot, which is not followable | pawns are 14–26px with a shadow, the walk arcs (lift mid-step), and the camera follows |
+| Bots flashed past | 420–940 ms per bot action, no pause for consequences | 950–1500 ms, **plus a settlement card** that holds the screen for ~1.15 s with the one fact that mattered |
+
+The settlement card is the piece that makes a fast game followable without making it slow: a card
+("Ada pays Dee $625 rent") appears over the middle of the board, the pacer waits for it, and the story
+feed keeps the last six lines in the dock for anyone who looked away. It is additive — it never blocks
+a click and never takes focus.
+
+**Sound** had a separate plumbing bug: `play()` returned early unless `ctx.state === 'running'`, but
+`resume()` is asynchronous, so the first cue after a gesture was always dropped. Cues now resume the
+context and retry.
+
+---
+
+## 15. Empty, loading, error and edge states (copy + behaviour)
 
 | State | What the user sees |
 | --- | --- |
@@ -560,7 +586,7 @@ so the board survives colour blindness.
 
 ---
 
-## 15. Component inventory (the whole product)
+## 16. Component inventory (the whole product)
 
 `TopBar` · `Board` · `Tile` · `Token` · `CashChip` · `Dock` · `PrimaryAction` · `DeedStrip` · `BidStepper`
 · `TradeBuilder` · `TradeOffer` · `DebtPanel` · `Sheet` · `PlayersStrip` · `PlayerChip` · `LogDrawer`

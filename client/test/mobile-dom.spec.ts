@@ -300,3 +300,55 @@ describe('the dock on a phone', () => {
     }
   });
 });
+
+describe('the dock is a panel, not a void', () => {
+  it('carries a story feed and a "now" line', () => {
+    const view = createDockView();
+    view.setFeed([
+      { text: 'Ada pays Dee $625 rent', tone: 'gain', who: 'p1' },
+      { text: 'Ada rolls 4 + 4', tone: 'neutral', who: 'p1' },
+    ]);
+    const rows = view.el.querySelectorAll('.feed-row');
+    expect(rows).toHaveLength(2);
+    expect(rows[0]!.textContent).toContain('rent');
+    // The newest line is promoted into the header, so a glance at the panel says what just happened.
+    expect(view.el.querySelector('.dock-now')?.textContent).toContain('rent');
+  });
+
+  it('never shows more than a handful of rows, however long the game runs', () => {
+    const view = createDockView();
+    view.setFeed(Array.from({ length: 40 }, (_, i) => ({ text: `event ${i}`, tone: 'neutral', who: 'p1' })));
+    expect(view.el.querySelectorAll('.feed-row').length).toBeLessThanOrEqual(6);
+  });
+});
+
+describe('effects are not gated behind the audio switch', () => {
+  it('fires visual effects with sound disabled and no AudioContext', async () => {
+    setSoundEnabled(false);
+    const host = document.createElement('div');
+    host.className = 'board';
+    document.body.append(host);
+    const chip = document.createElement('div');
+    chip.className = 'chip';
+    document.body.append(chip);
+
+    // Give the elements a size: jsdom reports zero, and every effect bails out on zero.
+    const real = Element.prototype.getBoundingClientRect;
+    Element.prototype.getBoundingClientRect = function () {
+      return { left: 0, top: 0, width: 40, height: 40, right: 40, bottom: 40, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+    };
+    try {
+      coins(host, chip);
+      confetti({ x: 20, y: 20 }, { count: 5 });
+      floatText(host, chip, '+$100', 'pos');
+    } finally {
+      Element.prototype.getBoundingClientRect = real;
+    }
+
+    // The broken version returned early because `soundEnabled()` was false, so none of this existed.
+    expect(document.querySelectorAll('.fx-coin').length).toBeGreaterThan(0);
+    expect(document.querySelectorAll('.fx-confetti').length).toBeGreaterThan(0);
+    expect(document.querySelectorAll('.fx-float').length).toBeGreaterThan(0);
+    setSoundEnabled(true);
+  });
+});

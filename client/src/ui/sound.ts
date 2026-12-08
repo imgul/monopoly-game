@@ -239,15 +239,33 @@ const KIT: Record<SoundName, (c: Ctx) => void> = {
   },
 };
 
-/** Play one cue. Silently does nothing when muted, locked, or unsupported. */
+/**
+ * Play one cue. Silently does nothing when muted or unsupported.
+ *
+ * If the context is suspended — the first tap of a session, or a backgrounded tab — the cue is
+ * *resumed and retried* rather than dropped. Dropping was a real bug: `resume()` is asynchronous, so
+ * the first sound after a gesture was always lost, which is why tying cues to the first click made the
+ * game feel silent.
+ */
 export function play(name: SoundName, opts: { quiet?: boolean } = {}): void {
-  if (!soundEnabled() || !audio || audio.ctx.state !== 'running') return;
-  if (opts.quiet) return;
-  try {
-    KIT[name](audio);
-  } catch {
-    // A failed cue must never break a turn.
+  if (!soundEnabled()) return;
+  if (!audio) {
+    unlockAudio();
+    if (!audio) return;
   }
+  if (opts.quiet) return;
+  const fire = () => {
+    try {
+      KIT[name](audio!);
+    } catch {
+      // A failed cue must never break a turn.
+    }
+  };
+  if (audio.ctx.state === 'running') {
+    fire();
+    return;
+  }
+  void audio.ctx.resume().then(fire).catch(() => {});
 }
 
 /**

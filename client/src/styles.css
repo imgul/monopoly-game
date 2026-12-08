@@ -430,24 +430,39 @@ input:focus-visible {
 
 .tokens {
   position: absolute;
-  inset: auto 0 13px 0;
+  inset: auto 0 26%;
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 2px;
+  gap: 1px;
   pointer-events: none;
   z-index: 2;
 }
+/*
+ * The pawns are the players. At 9px a "move" is a twitch you cannot follow, which is exactly the
+ * complaint: the token appeared to teleport. They are now the largest thing on a tile after its name,
+ * with a drop shadow so they read as standing on the board.
+ */
 .token {
-  width: clamp(9px, 1.7cqw, 17px);
-  height: clamp(9px, 1.7cqw, 17px);
+  width: clamp(14px, 3.1cqw, 26px);
+  height: clamp(14px, 3.1cqw, 26px);
   border-radius: 50%;
-  background: var(--pc);
+  background:
+    radial-gradient(70% 70% at 34% 28%, rgb(255 255 255 / 0.85), transparent 60%),
+    var(--pc);
   color: #0b1220;
-  font: 700 clamp(5px, 0.7cqw, 8px) / 1 var(--font);
+  font: 800 clamp(8px, 1.5cqw, 13px) / 1 var(--font);
   display: grid;
   place-items: center;
-  outline: 1px solid rgb(255 255 255 / 0.55);
+  outline: 1.5px solid rgb(255 255 255 / 0.85);
+  box-shadow:
+    0 2px 4px rgb(20 26 16 / 0.45),
+    0 0 0 1px rgb(20 26 16 / 0.35);
+  transition: transform 120ms cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+.token.active {
+  transform: scale(1.18);
+  z-index: 3;
 }
 .token.active {
   box-shadow:
@@ -495,51 +510,51 @@ input:focus-visible {
   color: var(--ink);
   font-family: var(--mono);
 }
-/* ------------------------------------------------- 3D dice & effects (docs/07 §12.1, §12.7) */
+/* ------------------------------------------------- 3D dice & effects (docs/07 §12.1, §13.1) */
 
 /*
- * The tray is the dice's own little stage. `perspective` lives here, not on the board, so a camera
- * transform on the board cannot flatten the dice.
+ * The dice are the most-watched object on the screen, so they get a stage of their own rather than a
+ * small slot in a column: big, centred, resting side by side with real perspective, over a soft
+ * elliptical shadow so they read as *on* the board rather than pasted onto it.
  */
 .dice-tray {
   position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: clamp(10px, 2.4cqw, 22px);
-  width: clamp(120px, 34cqw, 250px);
-  height: clamp(62px, 16cqw, 110px);
-  perspective: 620px;
-  perspective-origin: 50% 30%;
+  gap: clamp(16px, 4.5cqw, 44px);
+  width: clamp(190px, 44cqw, 340px);
+  height: clamp(96px, 23cqw, 160px);
+  perspective: 900px;
+  perspective-origin: 50% 34%;
   transition: opacity var(--motion-base) ease;
+  z-index: 3;
 }
 .dice-tray:not(.has-roll):not(.throws) {
   opacity: 0;
 }
+/* a soft table shadow under the pair, so they sit on the board */
+.dice-tray.has-roll .die-3d,
+.dice-tray.throws .die-3d {
+  filter: drop-shadow(0 12px 10px rgb(30 40 25 / 0.28));
+}
 
 .die-3d {
-  --half: clamp(15px, 4.1cqw, 30px);
-  position: absolute;
-  left: 50%;
-  top: 0;
+  --half: clamp(21px, 5.6cqw, 40px);
+  position: relative;
   width: calc(var(--half) * 2);
   height: calc(var(--half) * 2);
-  margin-left: calc(var(--half) * -1);
+  margin: 0;
   transform-style: preserve-3d;
   will-change: transform;
 }
-/* the shadow that sells the height: a soft ellipse that shrinks as the die rises */
-.die-3d::after {
-  content: '';
+/* while throwing, the dice stand where the simulation puts them, from the tray centre */
+.dice-tray.throws .die-3d {
   position: absolute;
   left: 50%;
-  bottom: -34%;
-  width: 90%;
-  height: 22%;
-  transform: translateX(-50%) rotateX(90deg);
-  border-radius: 50%;
-  background: radial-gradient(50% 50%, rgb(0 0 0 / 0.34), transparent 70%);
-  filter: blur(1px);
+  top: 40%;
+  margin-left: calc(var(--half) * -1);
+  margin-top: calc(var(--half) * -1);
 }
 
 .die-cube {
@@ -555,18 +570,17 @@ input:focus-visible {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   grid-template-rows: repeat(3, 1fr);
-  padding: 13%;
-  gap: 5%;
-  border-radius: clamp(4px, 1.1cqw, 7px);
+  padding: 14%;
+  gap: 6%;
+  border-radius: clamp(5px, 1.3cqw, 9px);
   background:
-    radial-gradient(120% 120% at 30% 20%, #fdfefe 0%, #eef2f7 45%, #cdd6e2 100%);
+    radial-gradient(120% 120% at 28% 18%, #ffffff 0%, #f4f7fb 42%, #d3dce8 100%);
   box-shadow:
-    inset 0 0 0 1px rgb(30 40 55 / 0.18),
-    inset 0 2px 3px rgb(255 255 255 / 0.9),
-    inset 0 -3px 6px rgb(20 30 45 / 0.18);
+    inset 0 0 0 1px rgb(30 40 55 / 0.22),
+    inset 0 2px 4px rgb(255 255 255 / 0.95),
+    inset 0 -4px 8px rgb(20 30 45 / 0.16);
   backface-visibility: hidden;
 }
-/* Each face sits on one side of the cube. Offsets are half the die's size. */
 .die-front {
   transform: translateZ(var(--half));
 }
@@ -586,20 +600,19 @@ input:focus-visible {
   transform: rotateX(-90deg) translateZ(var(--half));
 }
 
-/* pips: glossy, inset into the face */
 .die-face i {
   border-radius: 50%;
-  background: radial-gradient(60% 60% at 35% 30%, #3b4657, #10141a 70%);
+  background: radial-gradient(62% 62% at 34% 28%, #404a5a, #0f1319 72%);
   box-shadow:
-    inset 0 1px 2px rgb(0 0 0 / 0.6),
-    0 0 0 0.5px rgb(255 255 255 / 0.25);
+    inset 0 1px 2px rgb(0 0 0 / 0.65),
+    0 0 0 0.5px rgb(255 255 255 / 0.22);
 }
 
 .dice-tray.doubles .die-face {
   box-shadow:
-    inset 0 0 0 2px color-mix(in oklab, var(--accent) 75%, transparent),
-    inset 0 2px 3px rgb(255 255 255 / 0.9),
-    0 0 14px color-mix(in oklab, var(--accent) 45%, transparent);
+    inset 0 0 0 2px color-mix(in oklab, var(--accent) 80%, transparent),
+    inset 0 2px 4px rgb(255 255 255 / 0.95),
+    0 0 18px color-mix(in oklab, var(--accent) 50%, transparent);
 }
 .dice-tray.landed .die-cube {
   animation: die-bounce 300ms cubic-bezier(0.2, 1.5, 0.4, 1);
@@ -609,7 +622,7 @@ input:focus-visible {
     scale: 1;
   }
   45% {
-    scale: 1.12;
+    scale: 1.1;
   }
   100% {
     scale: 1;
@@ -617,19 +630,87 @@ input:focus-visible {
 }
 
 .dice-flag {
-  position: absolute;
-  left: 50%;
-  bottom: -2px;
-  transform: translateX(-50%);
-  font: 700 clamp(8px, 1.5cqw, 11px) / 1 var(--mono);
-  letter-spacing: 0.08em;
+  position: static;
+  font: 700 clamp(9px, 1.6cqw, 12px) / 1 var(--mono);
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--accent);
-  background: color-mix(in oklab, var(--accent) 14%, var(--surface));
-  border: 1px solid color-mix(in oklab, var(--accent) 45%, transparent);
+  background: color-mix(in oklab, var(--accent) 16%, var(--surface));
+  border: 1px solid color-mix(in oklab, var(--accent) 50%, transparent);
   border-radius: 999px;
-  padding: 3px 7px;
+  padding: 4px 8px;
   white-space: nowrap;
+}
+.dice-tray.throws .dice-flag {
+  display: none;
+}
+
+/* ---------------------------------------------------------------- settlement card */
+
+/*
+ * The card that makes a bot's turn followable: it appears over the middle of the board for about a
+ * second with the one fact that mattered. It ignores pointer events, so it can never block a click.
+ */
+.settle-layer {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  z-index: 40;
+}
+.settle-card {
+  display: grid;
+  gap: 4px;
+  max-width: min(78%, 420px);
+  padding: clamp(10px, 2.4cqw, 20px) clamp(14px, 3cqw, 28px);
+  border-radius: var(--r-lg);
+  background: color-mix(in oklab, var(--surface) 92%, transparent);
+  border: 1px solid var(--line);
+  box-shadow: 0 18px 50px rgb(0 0 0 / 0.45);
+  text-align: center;
+  opacity: 0;
+  transform: translateY(10px) scale(0.96);
+  transition:
+    opacity 160ms ease-out,
+    transform 240ms cubic-bezier(0.2, 1.3, 0.4, 1);
+  backdrop-filter: blur(6px);
+}
+.settle-card.in {
+  opacity: 1;
+  transform: none;
+}
+.settle-card strong {
+  font-size: clamp(14px, 2.6cqw, 22px);
+  line-height: 1.2;
+  font-weight: 700;
+  color: var(--ink);
+}
+.settle-card span {
+  font: var(--fs-sm) / 1.3 var(--mono);
+  color: var(--ink-muted);
+}
+.settle-card.gain {
+  border-color: color-mix(in oklab, var(--pos) 55%, var(--line));
+}
+.settle-card.gain strong {
+  color: var(--pos);
+}
+.settle-card.loss {
+  border-color: color-mix(in oklab, var(--neg) 55%, var(--line));
+}
+.settle-card.loss strong {
+  color: var(--neg);
+}
+.settle-card.won {
+  border-color: var(--accent);
+  box-shadow:
+    0 0 0 1px var(--accent),
+    0 18px 60px color-mix(in oklab, var(--accent) 40%, transparent);
+}
+.settle-card.won strong {
+  color: var(--accent);
+  font-size: clamp(18px, 3.4cqw, 30px);
 }
 
 /* ---------------------------------------------------------------- effects layer */
@@ -805,10 +886,79 @@ input:focus-visible {
   padding-bottom: max(var(--sp-3), env(safe-area-inset-bottom));
 }
 
-.dock .context {
+.dock {
+  /* a game panel: a header band, a story feed, and the controls anchored at the bottom */
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+}
+.dock-now {
+  padding: var(--sp-3) var(--sp-3) var(--sp-2);
+  font: 600 var(--fs-xs) / 1.3 var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+  border-bottom: 1px solid var(--line);
+}
+.dock-feed {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  margin: 0;
+  padding: var(--sp-2) 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  mask-image: linear-gradient(to bottom, #000 82%, transparent);
+}
+.feed-row {
+  padding: 6px var(--sp-3);
   font-size: var(--fs-sm);
+  line-height: 1.35;
+  color: var(--ink-muted);
+  border-left: 2px solid transparent;
+  animation: feed-in 220ms ease-out;
+}
+.feed-row:first-child {
+  color: var(--ink);
+  background: color-mix(in oklab, var(--surface-2) 60%, transparent);
+  border-left-color: var(--accent);
+}
+.feed-row.gain {
+  color: color-mix(in oklab, var(--pos) 85%, var(--ink));
+}
+.feed-row.loss {
+  color: color-mix(in oklab, var(--neg) 85%, var(--ink));
+}
+@keyframes feed-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.dock > div:not(.dock-feed):not(.dock-now) {
+  padding: 0 var(--sp-3);
+}
+.dock > div:first-of-type {
+  padding-top: var(--sp-3);
+}
+.dock > .dock-feed,
+.dock > .dock-now {
+  padding-left: 0;
+  padding-right: 0;
+}
+.dock .context {
+  font-size: var(--fs-lg);
+  line-height: 1.25;
   color: var(--ink);
   font-weight: 600;
+  letter-spacing: -0.01em;
+  margin-top: var(--sp-3);
 }
 .dock .detail {
   font-size: var(--fs-xs);
@@ -821,6 +971,9 @@ input:focus-visible {
   flex-direction: column;
   gap: var(--sp-2);
   margin-top: auto;
+  padding: var(--sp-3);
+  padding-bottom: max(var(--sp-3), env(safe-area-inset-bottom));
+  background: linear-gradient(to top, var(--surface) 70%, transparent);
 }
 
 .btn {
@@ -1555,6 +1708,35 @@ input:focus-visible {
   border: 1px solid rgb(35 40 31 / 0.35);
   border-radius: 3px;
   color: #2a3326;
+  /* the dice are the subject; the town name is the caption */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(4px, 1.2cqw, 14px);
+  padding: clamp(8px, 2cqw, 24px);
+  overflow: hidden;
+}
+.centre-dice {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+}
+.centre .brand {
+  order: -1;
+  font-size: clamp(9px, 1.7cqw, 17px);
+  letter-spacing: 0.24em;
+  opacity: 0.75;
+}
+.centre .round {
+  font-size: clamp(8px, 1.15cqw, 12px);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+.centre .decks {
+  font-size: clamp(8px, 1.1cqw, 12px);
+  opacity: 0.55;
 }
 .centre .brand {
   color: #1e2a1c;
@@ -1845,6 +2027,22 @@ input:focus-visible {
   .dock .context {
     font-size: var(--fs-md);
     line-height: 1.3;
+    margin-top: var(--sp-1);
+  }
+  /* the feed is desk furniture: on a phone the board needs the height, and the newest line already
+     appears in the dock header */
+  .dock-feed {
+    max-height: 96px;
+    mask-image: none;
+  }
+  .feed-row {
+    font-size: var(--fs-xs);
+  }
+  .dock-now {
+    padding: var(--sp-2) var(--sp-3) var(--sp-1);
+  }
+  .settle-card {
+    max-width: min(92%, 340px);
   }
   .dock .detail {
     font-size: var(--fs-sm);

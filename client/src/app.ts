@@ -28,7 +28,8 @@ import { createBoardView } from './ui/board-view.ts';
 import { createCamera, type BoardCamera } from './ui/camera.ts';
 import { createDiceView, settleTime } from './ui/dice.ts';
 import { coins, confetti, flash, floatText, haptic, shake } from './ui/effects.ts';
-import { play, playDice, soundEnabled, unlockAudio } from './ui/sound.ts';
+import { createOverlay, type Settlement } from './ui/overlay.ts';
+import { play, playDice, unlockAudio } from './ui/sound.ts';
 import { createDockView } from './ui/dock-view.ts';
 import { cashChip, fill, h, initials, money, qs, seatColor } from './ui/dom.ts';
 import {
@@ -60,6 +61,9 @@ export function runGame(board: Board, seats: SeatConfig[]): void {
     if (seat) p.isBot = seat.kind === 'bot';
   }
 
+  // The copy helpers need tile names without carrying the board around; fill the lookup once.
+  for (const space of board.spaces) TILE_NAMES.set(space.idx, space.name);
+
   const session = new Session(board, state, seats, seats[0]?.id ?? null);
   const app = new App(board, session);
   app.mount();
@@ -78,6 +82,9 @@ class App {
   private camera: BoardCamera | null = null;
   private dice: ReturnType<typeof createDiceView> | null = null;
   private dockView: ReturnType<typeof createDockView>;
+  private overlay: ReturnType<typeof createOverlay> | null = null;
+  /** the last few things that happened, newest first, for the dock's story feed */
+  private feed: { text: string; tone: string; who: string }[] = [];
   private statusEl!: HTMLElement;
   private playersEl!: HTMLElement;
   private toastsEl!: HTMLElement;
@@ -127,8 +134,9 @@ class App {
     // The board lives inside a viewport that the camera can lean into; on a desktop the camera
     // never moves (docs/07 §12.2). The dice sit in the middle of the board, where the eye already is.
     this.dice = createDiceView();
-    const centre = this.boardView.el.querySelector('.centre');
-    if (centre) centre.prepend(this.dice.el);
+    this.overlay = createOverlay();
+    this.boardView.diceSlot.append(this.dice.el);
+    this.boardView.el.append(this.overlay.el);
 
     const scroller = h('div', { class: 'board-scroll' }, this.boardView.el);
     const boardWrap = h('div', { class: 'boardwrap' }, scroller);
@@ -176,14 +184,13 @@ class App {
       else if (key === '?') this.openSheet('rules');
     });
 
-    // Browsers will not make a sound until the page has been touched. One listener, once.
-    const unlock = () => {
-      unlockAudio();
-      window.removeEventListener('pointerdown', unlock);
-      window.removeEventListener('keydown', unlock);
-    };
-    window.addEventListener('pointerdown', unlock, { once: false });
-    window.addEventListener('keydown', unlock, { once: false });
+    // Browsers will not make a sound until the page has been touched. `resume()` is asynchronous, so
+    // the first cue can arrive before the context is running — which is why these listeners stay
+    // attached (they are idempotent) and every cue is retried rather than dropped.
+    const unlock = () => unlockAudio();
+    window.addEventListener('pointerdown', unlock, { passive: true });
+    window.addEventListener('keydown', unlock);
+    window.addEventListener('touchend', unlock, { passive: true });
 
     this.session.subscribe(() => this.render());
     this.render();
@@ -337,7 +344,6 @@ class App {
       this.afterMoveChrome(before, after, events);
     }
 
-    this.cueAll(events, actor);
     this.scheduleBots();
   }
 
@@ -374,7 +380,9 @@ class App {
 
   /** One cue per event, in the order the engine emitted them. Sound only: never information. */
   private cueAll(events: GameEvent[], actor: PlayerId | null): void {
-    if (!soundEnabled()) return;
+    // Note: sound is *not* gated here. `play()` no-ops when muted, but the visual effects must run
+    // regardless — gating both on the audio switch meant that a muted game (or any environment without
+    // an AudioContext) silently lost its confetti, its coin bursts and its floating numbers.
     for (const e of events) {
       switch (e.type) {
         case 'ROLL':
@@ -384,10 +392,15 @@ class App {
         case 'SALARY':
           play('cash');
           break;
-        case 'PURCHASE':
+        case 'PURCHASE': {
           play('buy');
-          this.burst(actor, 'pos');
+          // The engine's PURCHASE event carries the deed, not the price; the CASH event beside it
+          // carries the money. Read the pair rather than inventing a figure.
+          const cash = events.find((x) => x.type === 'CASH' && x.cash?.cause.kind === 'purchase');
+          const paid = cash?.cash ? Math.abs(cash.cash.amount) : null;
+          this.burst(e.player ?? actor, 'pos', paid ? `−${fmtMoney(paid)}` : undefined);
           break;
+        }
         case 'RENT':
           play('pay');
           if (actor) this.nudge(actor);
@@ -431,13 +444,13 @@ class App {
   }
 
   /** A small confetti burst over a seat, for a purchase or a completed trade. */
-  private burst(id: PlayerId | null, tone: 'pos' | 'neg'): void {
+  private burst(id: PlayerId | null, tone: 'pos' | 'neg', label?: string): void {
     if (!id) return;
     const chip = this.playersEl.querySelector<HTMLElement>(`[data-seat="${id}"]`);
-    if (!chip) return;
-    const r = chip.getBoundingClientRect();
-    confetti({ x: r.left + r.width / 2, y: r.top + r.height / 2 }, { count: 14, spread: 1.6 });
-    floatText(this.boardView.el, chip, tone === 'pos' ? '+$' : '−$', tone);
+    const anchor = chip ?? this.boardView.el;
+    const r = anchor.getBoundingClientRect();
+    confetti({ x: r.left + r.width / 2, y: r.top + r.height / 2 }, { count: 16, spread: 1.8 });
+    if (label) floatText(this.boardView.el, anchor, label, tone);
   }
 
   /** Paying rent shakes the board a little. Enough to notice, not enough to be a tantrum. */
@@ -470,8 +483,30 @@ class App {
       }
     }
 
-    const line = events.map((e) => e.text).filter(Boolean).at(-1);
+    const lines = events.map((e) => e.text).filter(Boolean);
+    const line = lines.at(-1);
     if (line) this.statusEl.textContent = line;
+
+    // Every consequential line goes into the story feed, so a player who looked away can catch up
+    // without opening the log (docs/07 §12.4).
+    const actorId = events.find((e) => e.player)?.player ?? null;
+    for (const text of lines) {
+      this.feed.unshift({ text, tone: feedTone(events, text), who: actorId ?? '' });
+    }
+    this.feed = this.feed.slice(0, 12);
+    this.dockView.setFeed(this.feed);
+
+    // The settlement card: the one thing that makes a fast bot turn followable. It holds the screen
+    // for a beat and is awaited by the bot pacer, so nothing happens underneath it.
+    const card = settlementFor(events, after, before);
+    if (card && this.overlay) {
+      this.theatre = this.theatre.then(() => this.overlay!.push(card).then(() => {}));
+    }
+
+    // Cues last, and *after* the re-render, so they can anchor to the chips that now exist. A cue that
+    // runs before the DOM is rebuilt finds no chip and silently does nothing — which is why purchases
+    // never celebrated when this lived in `afterMove`.
+    this.cueAll(events, events.find((e) => e.player)?.player ?? null);
 
     // Haptic punctuation on the two moments the player cares about most.
     if (events.some((e) => e.type === 'RENT' || e.type === 'TAX')) haptic(22);
@@ -509,10 +544,13 @@ class App {
     const next = this.nextBotMover();
     if (!next) return;
 
-    const delay = 420 + Math.random() * 520;
+    // Slow enough to follow, fast enough not to drag. This is the number the user asked to change:
+    // 420–940 ms per bot action meant whole turns went by between two blinks.
+    const delay = 950 + Math.random() * 550;
     this.botTimer = window.setTimeout(() => {
       this.botTimer = null;
-      // Never step on an unfinished roll: the table waits for the dice like a person would.
+      // Never step on an unfinished roll or a settlement card: the table waits for the dice and for
+      // the payout to be read, like a person would.
       void this.theatre.then(() => this.stepBot());
     }, delay);
   }
@@ -674,4 +712,76 @@ function randomSeed(): number {
     return cryptoObj.getRandomValues(new Uint32Array(1))[0]! % 1_000_000;
   }
   return Math.floor(Math.random() * 1_000_000);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Turning engine events into something a human can follow
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * Which events deserve a card on the board. Deliberately a short list: a card for every line would be
+ * worse than none. These are the moments where money or ownership changed and the player needs to see
+ * it happen rather than find out afterwards.
+ */
+function settlementFor(
+  events: GameEvent[],
+  after: GameState,
+  before: GameState,
+): Settlement | null {
+  const name = (id: string | null | undefined) => after.players.find((p) => p.id === id)?.name ?? 'Someone';
+  const money = (n: number) => fmtMoney(n);
+
+  // Winning trumps everything else that happened on the same action.
+  if (after.phase === 'GAME_OVER' && before.phase !== 'GAME_OVER') {
+    return { title: `${name(after.winner)} wins`, detail: `On ${money(netWorthOf(after, after.winner))}`, tone: 'won', player: after.winner };
+  }
+
+  const rent = events.find((e) => e.type === 'RENT');
+  if (rent?.cash) return { title: `${name(rent.cash.to)} receives ${money(rent.cash.amount)}`, detail: `${name(rent.cash.from)} pays rent`, tone: 'gain', player: rent.cash.to };
+
+  const tax = events.find((e) => e.type === 'TAX');
+  if (tax?.amount) return { title: `${money(tax.amount)} in tax`, detail: `${name(tax.player)} pays the bank`, tone: 'loss', player: tax.player ?? null };
+
+  const salary = events.find((e) => e.type === 'SALARY');
+  if (salary?.amount) return { title: `${money(salary.amount)} salary`, detail: `${name(salary.player)} passes START`, tone: 'gain', player: salary.player ?? null };
+
+  const card = events.find((e) => e.type === 'CARD_DRAWN' && e.card);
+  if (card?.card) return { title: card.card.text, detail: `${name(card.player)} draws`, tone: 'neutral', player: card.player ?? null };
+
+  const bought = events.find((e) => e.type === 'PURCHASE');
+  if (bought) return { title: `${name(bought.player)} buys ${tileName(after, bought.tile)}`, detail: money(bought.amount ?? 0), tone: 'gain', player: bought.player ?? null };
+
+  const won = events.find((e) => e.type === 'AUCTION_WON');
+  if (won) return { title: `${name(won.player)} wins the auction`, detail: `${tileName(after, won.tile)} for ${money(won.amount ?? 0)}`, tone: 'gain', player: won.player ?? null };
+
+  const jail = events.find((e) => e.type === 'JAILED');
+  if (jail) return { title: `${name(jail.player)} is held`, detail: 'Three turns to roll a double', tone: 'loss', player: jail.player ?? null };
+
+  const bankrupt = events.find((e) => e.type === 'BANKRUPT');
+  if (bankrupt) return { title: `${name(bankrupt.player)} is out`, detail: 'Their parcels return to the bank', tone: 'loss', player: bankrupt.player ?? null };
+
+  return null;
+}
+
+/** Rough net worth for the win card, without importing the engine's full valuation. */
+function netWorthOf(state: GameState, id: string | null): number {
+  if (!id) return 0;
+  const p = state.players.find((x) => x.id === id);
+  if (!p) return 0;
+  const owned = state.tiles.filter((t) => t.owner === id).reduce((sum, t) => sum + ('mortgage' in t ? (t as { mortgage: number }).mortgage * 2 : 0), 0);
+  return p.cash + owned;
+}
+
+function tileName(_state: GameState, idx: number | undefined): string {
+  if (idx === undefined) return 'a parcel';
+  return TILE_NAMES.get(idx) ?? 'a parcel';
+}
+
+/** Filled in by the app at runtime; a tiny lookup so the copy helpers need no board reference. */
+export const TILE_NAMES = new Map<number, string>();
+
+function feedTone(events: GameEvent[], text: string): string {
+  if (events.some((e) => (e.type === 'RENT' || e.type === 'TAX') && e.text === text)) return 'loss';
+  if (events.some((e) => (e.type === 'SALARY' || e.type === 'PURCHASE' || e.type === 'AUCTION_WON') && e.text === text)) return 'gain';
+  return 'neutral';
 }

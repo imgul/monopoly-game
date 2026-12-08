@@ -17,6 +17,8 @@ import { seatColor, initials } from './dom.ts';
 
 export interface BoardView {
   el: HTMLElement;
+  /** where the dice tray belongs: passed in by the app so the board never imports the dice */
+  diceSlot: HTMLElement;
   update(state: GameState, selected: TileIndex | null): void;
   /** called when a tile is activated (click or Enter) */
   onSelect(fn: (idx: TileIndex, el: HTMLElement) => void): void;
@@ -163,7 +165,10 @@ export function createBoardView(board: Board): BoardView {
   const hint = document.createElement('p');
   hint.className = 'hint';
   hint.textContent = 'Select any space to read its deed.';
-  centre.append(brand, round, decks, hint);
+  // Dice sit under the name and above the status copy: the eye lands on the town, then the throw.
+  const diceSlot = document.createElement('div');
+  diceSlot.className = 'centre-dice';
+  centre.append(brand, diceSlot, round, decks, hint);
   el.append(centre);
 
   // Numbers are placed by CSS grid, so the centre needs no explicit coordinates beyond its span.
@@ -294,6 +299,7 @@ export function createBoardView(board: Board): BoardView {
 
   return {
     el,
+    diceSlot,
     update,
     onSelect(fn) {
       selectHandlers.push(fn);
@@ -355,6 +361,7 @@ function flyToken(
   const x0 = parseFloat(ghost.style.left);
   const y0 = parseFloat(ghost.style.top);
   const hop = Number.parseFloat(ghost.style.transitionDuration) || 0;
+  const hopLift = Math.max(5, Math.min(16, size * 0.7));
   return new Promise<void>((resolve) => {
     let i = 0;
     const finish = () => {
@@ -374,7 +381,14 @@ function flyToken(
         return;
       }
       // Both rectangles are viewport-space, so this is already correct under the camera's transform.
-      ghost.style.transform = `translate(${c.x - size / 2 - x0}px, ${c.y - size / 2 - y0}px)`;
+      const dx = c.x - size / 2 - x0;
+      const dy = c.y - size / 2 - y0;
+      // The hop: the token lifts mid-step and lands, which is what makes a move read as travel
+      // rather than a slide. Two frames of lift, then the tile centre.
+      ghost.style.transform = `translate(${dx}px, ${dy - hopLift}px) scale(1.1)`;
+      window.setTimeout(() => {
+        ghost.style.transform = `translate(${dx}px, ${dy}px) scale(1)`;
+      }, Math.max(20, hop * 0.55));
       ghost.classList.toggle('over', i === path.length);
       window.setTimeout(step, hop);
     };
